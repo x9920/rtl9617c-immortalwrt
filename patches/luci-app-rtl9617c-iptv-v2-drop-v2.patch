@@ -1,0 +1,241 @@
+--- a/htdocs/luci-static/resources/view/rtl9617c-iptv-v2/m2u.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-iptv-v2/m2u.js
+@@ -537,5 +537,5 @@
+ 			E('div', { 'class': 'ri-header' }, [
+ 				E('div', {}, [
+-					E('div', { 'class': 'ri-eyebrow' }, ((state && state.soc) || 'RTL9617C') + ' · IPTV v2 · Scheme B'),
++					E('div', { 'class': 'ri-eyebrow' }, ((state && state.soc) || 'RTL9617C') + ' · IPTV · Scheme B'),
+ 					E('h2', {}, _('Taroko PE 0% CPU Hardware M2U')),
+ 					E('p', { 'class': 'ri-subtitle' }, _('True 0% ARM CPU multicast-to-unicast offload: L3FE CLS TCAM -> L3QM Direct-RX -> 800 MHz Taroko PE0/PE1 1-to-N rewrite -> DMA LSO wire TX.'))
+--- a/htdocs/luci-static/resources/view/rtl9617c-iptv-v2/overview.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-iptv-v2/overview.js
+@@ -520,6 +520,6 @@
+ 				banners.push(E('div', { 'class': 'ri-banner is-warn' }, [
+ 					E('div', { 'class': 'ri-banner-body' }, [
+-						E('div', { 'class': 'ri-banner-title' }, _('QoS v2 Idle Multicast Drop (CLS 111) Detected')),
+-						E('div', {}, _('Applying IPTV v2 will automatically disable QoS v2 WAN idle multicast drop so IPTV multicast streams can enter cleanly.'))
++						E('div', { 'class': 'ri-banner-title' }, _('QoS Idle Multicast Drop (CLS 111) Detected')),
++						E('div', {}, _('Applying IPTV will automatically disable QoS WAN idle multicast drop so IPTV multicast streams can enter cleanly.'))
+ 					])
+ 				]));
+@@ -1111,5 +1111,5 @@
+ 						busy = false;
+ 						if (res && res.ok) {
+-							ui.addNotification(null, E('p', _('IPTV v2 uplink & topology configuration applied successfully.')), 'info');
++							ui.addNotification(null, E('p', _('IPTV uplink & topology configuration applied successfully.')), 'info');
+ 							if (res.warnings && res.warnings.length) {
+ 								res.warnings.forEach(function(w) {
+@@ -1182,6 +1182,6 @@
+ 			E('div', { 'class': 'ri-header' }, [
+ 				E('div', {}, [
+-					E('div', { 'class': 'ri-eyebrow' }, ((state && state.soc) || 'RTL9617C') + ' · IPTV v2 Fusion'),
+-					E('h2', {}, _('IPTV v2 Hardware Fusion Cockpit')),
++					E('div', { 'class': 'ri-eyebrow' }, ((state && state.soc) || 'RTL9617C') + ' · IPTV'),
++					E('h2', {}, _('IPTV Hardware Fusion Cockpit')),
+ 					E('p', { 'class': 'ri-subtitle' }, _('Unites Telecom/Unicom Option 60/121 auth & isolated routing, L2/L3 ASIC hardware multicast, built-in MSD/FCC HTTP unicast proxy, and Taroko PE 0% ARM CPU hardware M2U.'))
+ 				]),
+@@ -1215,5 +1215,5 @@
+ 							iptv.callDisableAll().then(function(res) {
+ 								if (res && res.ok) {
+-									ui.addNotification(null, E('p', _('IPTV v2 services disabled and LAN ports restored.')), 'info');
++									ui.addNotification(null, E('p', _('IPTV services disabled and LAN ports restored.')), 'info');
+ 									return iptv.callStatus().then(function(st) {
+ 										Object.assign(form, (st.config && st.config.uplink) || {});
+--- a/htdocs/luci-static/resources/view/rtl9617c-iptv-v2/proxy.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-iptv-v2/proxy.js
+@@ -1486,5 +1486,5 @@
+ 			E('div', { 'class': 'ri-header' }, [
+ 				E('div', {}, [
+-					E('div', { 'class': 'ri-eyebrow' }, ((state && state.soc) || 'RTL9617C') + ' · IPTV v2 · Scheme A'),
++					E('div', { 'class': 'ri-eyebrow' }, ((state && state.soc) || 'RTL9617C') + ' · IPTV · Scheme A'),
+ 					E('h2', {}, _('HTTP/TCP Unicast Proxy & Channels')),
+ 					E('p', { 'class': 'ri-subtitle' }, _('Full-featured HTTP unicast delivery for Wi-Fi, Smart TVs, phones, and browsers using built-in rtl9617c-iptv-msd (FCC + RTSP) or rtp2httpd / msd_lite / udpxy.'))
+--- a/po/templates/rtl9617c-iptv-v2.pot
++++ b/po/templates/rtl9617c-iptv-v2.pot
+@@ -81,5 +81,5 @@
+ msgstr ""
+ 
+-msgid "Applying IPTV v2 will automatically disable QoS v2 WAN idle multicast drop so IPTV multicast streams can enter cleanly."
++msgid "Applying IPTV will automatically disable QoS WAN idle multicast drop so IPTV multicast streams can enter cleanly."
+ msgstr ""
+ 
+@@ -480,14 +480,14 @@
+ msgstr ""
+ 
+-msgid "IPTV v2 Fusion"
+-msgstr ""
+-
+-msgid "IPTV v2 Hardware Fusion Cockpit"
+-msgstr ""
+-
+-msgid "IPTV v2 services disabled and LAN ports restored."
+-msgstr ""
+-
+-msgid "IPTV v2 uplink & topology configuration applied successfully."
++msgid "IPTV"
++msgstr ""
++
++msgid "IPTV Hardware Fusion Cockpit"
++msgstr ""
++
++msgid "IPTV services disabled and LAN ports restored."
++msgstr ""
++
++msgid "IPTV uplink & topology configuration applied successfully."
+ msgstr ""
+ 
+@@ -879,5 +879,5 @@
+ msgstr ""
+ 
+-msgid "QoS v2 Idle Multicast Drop (CLS 111) Detected"
++msgid "QoS Idle Multicast Drop (CLS 111) Detected"
+ msgstr ""
+ 
+--- a/po/zh_Hans/rtl9617c-iptv-v2.po
++++ b/po/zh_Hans/rtl9617c-iptv-v2.po
+@@ -86,6 +86,6 @@
+ msgstr "应用引擎设置"
+ 
+-msgid "Applying IPTV v2 will automatically disable QoS v2 WAN idle multicast drop so IPTV multicast streams can enter cleanly."
+-msgstr "应用 IPTV v2 时将自动关闭 QoS v2 的 WAN 空闲组播丢弃规则，确保 IPTV 组播流正常进入。"
++msgid "Applying IPTV will automatically disable QoS WAN idle multicast drop so IPTV multicast streams can enter cleanly."
++msgstr "应用 IPTV 时将自动关闭 QoS 的 WAN 空闲组播丢弃规则，确保 IPTV 组播流正常进入。"
+ 
+ msgid "Applying..."
+@@ -485,15 +485,15 @@
+ msgstr "IPTV 转发管线已关闭"
+ 
+-msgid "IPTV v2 Fusion"
+-msgstr "IPTV v2 融合"
+-
+-msgid "IPTV v2 Hardware Fusion Cockpit"
+-msgstr "IPTV v2 硬件融合控制台"
+-
+-msgid "IPTV v2 services disabled and LAN ports restored."
+-msgstr "IPTV v2 服务已关闭，所有 LAN 口已恢复。"
+-
+-msgid "IPTV v2 uplink & topology configuration applied successfully."
+-msgstr "IPTV v2 上行与拓扑配置已成功应用。"
++msgid "IPTV"
++msgstr "IPTV"
++
++msgid "IPTV Hardware Fusion Cockpit"
++msgstr "IPTV 硬件融合控制台"
++
++msgid "IPTV services disabled and LAN ports restored."
++msgstr "IPTV 服务已关闭，所有 LAN 口已恢复。"
++
++msgid "IPTV uplink & topology configuration applied successfully."
++msgstr "IPTV 上行与拓扑配置已成功应用。"
+ 
+ msgid "ISP IPTV username"
+@@ -884,6 +884,6 @@
+ msgstr "代理状态页"
+ 
+-msgid "QoS v2 Idle Multicast Drop (CLS 111) Detected"
+-msgstr "检测到 QoS v2 空闲组播丢弃规则（CLS 111）"
++msgid "QoS Idle Multicast Drop (CLS 111) Detected"
++msgstr "检测到 QoS 空闲组播丢弃规则（CLS 111）"
+ 
+ msgid "Quick Web Tools"
+--- a/root/usr/share/luci/menu.d/luci-app-rtl9617c-iptv-v2.json
++++ b/root/usr/share/luci/menu.d/luci-app-rtl9617c-iptv-v2.json
+@@ -1,5 +1,5 @@
+ {
+-	"admin/onu/iptv_v2": {
+-		"title": "IPTV v2 Fusion",
++	"admin/onu/iptv": {
++		"title": "IPTV",
+ 		"order": 55,
+ 		"action": {
+@@ -10,5 +10,5 @@
+ 		}
+ 	},
+-	"admin/onu/iptv_v2/overview": {
++	"admin/onu/iptv/overview": {
+ 		"title": "Overview & Topology",
+ 		"order": 10,
+@@ -21,5 +21,5 @@
+ 		}
+ 	},
+-	"admin/onu/iptv_v2/proxy": {
++	"admin/onu/iptv/proxy": {
+ 		"title": "HTTP Unicast Proxy",
+ 		"order": 20,
+@@ -32,5 +32,5 @@
+ 		}
+ 	},
+-	"admin/onu/iptv_v2/m2u": {
++	"admin/onu/iptv/m2u": {
+ 		"title": "PE 0-CPU M2U",
+ 		"order": 30,
+@@ -43,8 +43,8 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_iptv_v2": {
++	"admin/network/rtl9617c_iptv": {
+ 		"action": {
+ 			"type": "alias",
+-			"path": "admin/onu/iptv_v2"
++			"path": "admin/onu/iptv"
+ 		},
+ 		"depends": {
+--- a/root/usr/share/rpcd/acl.d/luci-app-rtl9617c-iptv-v2.json
++++ b/root/usr/share/rpcd/acl.d/luci-app-rtl9617c-iptv-v2.json
+@@ -1,5 +1,5 @@
+ {
+ 	"luci-app-rtl9617c-iptv-v2": {
+-		"description": "Grant access to RTL9617C IPTV v2 Fusion cockpit and hardware M2U engine",
++		"description": "Grant access to RTL9617C IPTV cockpit and hardware M2U engine",
+ 		"read": {
+ 			"ubus": {
+--- a/root/usr/share/ucode/rtl9617c/iptv_v2.uc
++++ b/root/usr/share/ucode/rtl9617c/iptv_v2.uc
+@@ -1,4 +1,4 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+-// Core ucode engine for RTL9617C IPTV v2 Fusion (L2/L3 HW + HTTP Unicast + PE 0-CPU M2U).
++// Core ucode engine for RTL9617C IPTV (L2/L3 HW + HTTP Unicast + PE 0-CPU M2U).
+ 'use strict';
+ 
+@@ -1407,5 +1407,5 @@
+ 	let raw_mode = o.mode != null ? trim('' + o.mode) : '';
+ 	if (raw_mode != '' && index(['off', 'dedicated', 'single_line', 'l3_fusion', 'hybrid'], raw_mode) < 0)
+-		return { ok: false, error: 'Unsupported IPTV v2 mode: ' + raw_mode };
++		return { ok: false, error: 'Unsupported IPTV mode: ' + raw_mode };
+ 
+ 	let has_explicit = (o.l2_mode != null || o.l3_enabled != null);
+@@ -1422,5 +1422,5 @@
+ 		}
+ 		if (index(['off', 'dedicated', 'single_line'], l2_mode) < 0)
+-			return { ok: false, error: 'Unsupported IPTV v2 L2 passthrough mode: ' + l2_mode };
++			return { ok: false, error: 'Unsupported IPTV L2 passthrough mode: ' + l2_mode };
+ 
+ 		if (o.l3_enabled != null) {
+@@ -1940,5 +1940,5 @@
+ 
+ /* OpenWrt's omcproxy ships enabled by default with anonymous wan/wan6 -> lan
+- * proxy entries. When pulled in as an IPTV v2 dependency while IPTV is off,
++ * proxy entries. When pulled in as an IPTV dependency while IPTV is off,
+  * those entries hijack pppoe-wan + br-lan into allmulticast mode, restart
+  * omcproxy on every wan/wan6 ifupdate, and log 125s MLD source warnings on PPP.
+@@ -2584,5 +2584,5 @@
+ 		push(warnings, 'msd_lite is not installed; install msd_lite or switch HTTP proxy backend to rtp2httpd.');
+ 
+-	/* 4. Persist IPTV v2 UCI state & mirror uplink summary into pon.iptv for v1 compatibility */
++	/* 4. Persist IPTV UCI state & mirror uplink summary into pon.iptv for v1 compatibility */
+ 	u.set('rtl9617c_iptv_v2', 'uplink', 'uplink');
+ 	u.set('rtl9617c_iptv_v2', 'uplink', 'mode', mode);
+@@ -2706,5 +2706,5 @@
+ 	}
+ 
+-	/* 5. Hardware multicast engine & QoS v2 idle-drop CLS 111 guard */
++	/* 5. Hardware multicast engine & QoS idle-drop CLS 111 guard */
+ 	let qos_v2_changed = false;
+ 	if (mode != 'off' && mcast_hw) {
+@@ -2715,5 +2715,5 @@
+ 			if (u.get('rtl9617c_qos_v2', 'global', 'wan_mcast_drop') == '1') {
+ 				u.set('rtl9617c_qos_v2', 'global', 'wan_mcast_drop', '0');
+-				push(warnings, 'Disabled QoS v2 WAN idle multicast drop rule (CLS 111) so IPTV multicast streams can enter.');
++				push(warnings, 'Disabled QoS WAN idle multicast drop rule (CLS 111) so IPTV multicast streams can enter.');
+ 			}
+ 			qos_v2_changed = true;

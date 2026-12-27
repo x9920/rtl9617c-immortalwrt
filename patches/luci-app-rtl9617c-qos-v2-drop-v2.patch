@@ -1,0 +1,375 @@
+--- a/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
++++ b/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
+@@ -612,5 +612,5 @@
+ 		if (opts.eyebrow)
+ 			return opts.eyebrow;
+-		return _('%s Smart Hardware SQM v2 · First-Packet DPI + Full ASIC Offload').format(soc);
++		return _('%s Smart Hardware SQM · First-Packet DPI + Full ASIC Offload').format(soc);
+ 	}
+ 
+@@ -686,5 +686,5 @@
+ 				applyBtn.disabled = false;
+ 				if (!res || !res.ok)
+-					ui.addNotification(null, E('p', {}, [_('Applying QoS v2 rules returned error code: %s').format(String(res ? res.code : 'unknown'))]), 'warning');
++					ui.addNotification(null, E('p', {}, [_('Applying QoS rules returned error code: %s').format(String(res ? res.code : 'unknown'))]), 'warning');
+ 				return refresh(true);
+ 			}).catch(function(err) {
+--- a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/applimit.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/applimit.js
+@@ -824,5 +824,5 @@
+ 			var qosPausedBanner = (d.qos_enabled === false) ? E('div', { class: 'rq-cat-result is-error', style: 'margin-bottom:14px' }, [
+ 				E('strong', {}, [_('Master QoS Service is Disabled: ')]),
+-				_('App & domain hardware rate limits and block rules are paused while Master Smart SQM v2 is off. Enable it in Live SQM Cockpit or Per-Device Rate Limiting.')
++				_('App & domain hardware rate limits and block rules are paused while Master Smart SQM is off. Enable it in Live SQM Cockpit or Per-Device Rate Limiting.')
+ 			]) : null;
+ 
+@@ -1175,5 +1175,5 @@
+ 						triggerRefresh = refresh;
+ 						return E('a', {
+-							href: L.url('admin/network/rtl9617c_qos_v2/hosts'),
++							href: L.url('admin/network/rtl9617c_qos/hosts'),
+ 							class: 'btn cbi-button rq-btn-sm'
+ 						}, [_('Per-Device Limits ↗')]);
+--- a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
+@@ -2059,5 +2059,5 @@
+ 					qos.badge(_('0% Steady CPU · 31 Groups'), mib.enabled ? 'good' : ''),
+ 					dpiAvailRank ? E('a', {
+-						href: L.url('admin/network/rtl9617c_qos_v2/applimit'),
++						href: L.url('admin/network/rtl9617c_qos/applimit'),
+ 						class: 'btn cbi-button rq-btn-sm'
+ 					}, [_('QoS App & Domain Limits ↗')]) : null
+@@ -2739,5 +2739,5 @@
+ 							])
+ 							: E('a', {
+-								href: L.url('admin/network/rtl9617c_qos_v2/hosts'),
++								href: L.url('admin/network/rtl9617c_qos/hosts'),
+ 								class: 'rq-note',
+ 								style: 'color:var(--rq-accent)'
+--- a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/cockpit.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/cockpit.js
+@@ -173,5 +173,5 @@
+ 					}, [p.label]);
+ 				})).concat([
+-					E('a', { href: L.url('admin/network/rtl9617c_qos_v2/conntrack'), class: 'btn cbi-button rq-btn-sm', style: 'margin-left:auto' }, [_('Inspect Live Connections ↗')])
++					E('a', { href: L.url('admin/network/rtl9617c_qos/conntrack'), class: 'btn cbi-button rq-btn-sm', style: 'margin-left:auto' }, [_('Inspect Live Connections ↗')])
+ 				]))
+ 			]);
+@@ -257,5 +257,5 @@
+ 			];
+ 
+-			var scenarioCard = qos.card(_('One-Click SQM v2 Scenarios'), qos.badge(_('Zero Reboot'), 'good'), [
++			var scenarioCard = qos.card(_('One-Click SQM Scenarios'), qos.badge(_('Zero Reboot'), 'good'), [
+ 				E('div', { class: 'rq-preset-grid' }, scenarios.map(function(sc) {
+ 					return E('div', { class: 'rq-card rq-preset-card' }, [
+--- a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/hosts.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/hosts.js
+@@ -403,5 +403,5 @@
+ 				E('div', {}, [
+ 					E('strong', {}, [_('Master QoS Service is Disabled: ')]),
+-					_('All per-device hardware rate limits and silent-block blackholes are paused while Master Smart SQM v2 is off.')
++					_('All per-device hardware rate limits and silent-block blackholes are paused while Master Smart SQM is off.')
+ 				]),
+ 				canWrite ? E('button', {
+@@ -685,5 +685,5 @@
+ 				click: function() {
+ 					var want = !qosEnabled;
+-					if (!want && !window.confirm(_('Disable Master Smart SQM v2 service? All hardware rate limits and silent-block rules will pause.')))
++					if (!want && !window.confirm(_('Disable Master Smart SQM service? All hardware rate limits and silent-block rules will pause.')))
+ 						return;
+ 					state.togglingGlobal = true;
+@@ -741,5 +741,5 @@
+ 
+ 		var applimitLink = E('a', {
+-			href: L.url('admin/network/rtl9617c_qos_v2/applimit'),
++			href: L.url('admin/network/rtl9617c_qos/applimit'),
+ 			class: 'btn cbi-button rq-btn-sm',
+ 			style: (initData && initData.dpi_available) ? '' : 'display:none'
+--- a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/rules.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/rules.js
+@@ -1285,5 +1285,5 @@
+ 				E('td', {}, [
+ 					E('a', {
+-						href: L.url('admin/network/rtl9617c_qos_v2/conntrack') + (ctQuery ? ('?q=' + encodeURIComponent(ctQuery)) : ''),
++						href: L.url('admin/network/rtl9617c_qos/conntrack') + (ctQuery ? ('?q=' + encodeURIComponent(ctQuery)) : ''),
+ 						class: 'btn cbi-button rq-btn-sm'
+ 					}, [_('Inspect ↗')])
+@@ -1343,5 +1343,5 @@
+ 				E('td', {}, [
+ 					E('a', {
+-						href: L.url('admin/network/rtl9617c_qos_v2/conntrack') + '?q=' + encodeURIComponent(e.ip),
++						href: L.url('admin/network/rtl9617c_qos/conntrack') + '?q=' + encodeURIComponent(e.ip),
+ 						class: 'btn cbi-button rq-btn-sm'
+ 					}, [_('Inspect ↗')])
+@@ -1594,5 +1594,5 @@
+ 					}, [_('Hardware Audit ↗')]) : null,
+ 					E('a', {
+-						href: L.url('admin/network/rtl9617c_qos_v2/conntrack') + (d.cos >= 0 ? ('?q=q' + d.cos) : ''),
++						href: L.url('admin/network/rtl9617c_qos/conntrack') + (d.cos >= 0 ? ('?q=q' + d.cos) : ''),
+ 						class: 'btn cbi-button rq-btn-sm'
+ 					}, [_('Open Connection Inspector ↗')]),
+@@ -2233,8 +2233,8 @@
+ 				]),
+ 				E('div', { class: 'rq-actions-row' }, [
+-					dpiAvail ? E('a', { href: L.url('admin/network/rtl9617c_qos_v2/applimit'), class: 'btn cbi-button cbi-button-action rq-btn-sm' }, [_('App & Domain Limits ↗')]) : null,
++					dpiAvail ? E('a', { href: L.url('admin/network/rtl9617c_qos/applimit'), class: 'btn cbi-button cbi-button-action rq-btn-sm' }, [_('App & Domain Limits ↗')]) : null,
+ 					dpiAvail ? E('a', { href: L.url('admin/network/rtl9617c_audit'), class: 'btn cbi-button rq-btn-sm' }, [_('Hardware Audit ↗')]) : null,
+-					E('a', { href: L.url('admin/network/rtl9617c_qos_v2/conntrack'), class: 'btn cbi-button rq-btn-sm' }, [_('Inspect Live Connections ↗')]),
+-					E('a', { href: L.url('admin/network/rtl9617c_qos_v2/cockpit'), class: 'btn cbi-button rq-btn-sm' }, [_('Scenario Presets ↗')])
++					E('a', { href: L.url('admin/network/rtl9617c_qos/conntrack'), class: 'btn cbi-button rq-btn-sm' }, [_('Inspect Live Connections ↗')]),
++					E('a', { href: L.url('admin/network/rtl9617c_qos/cockpit'), class: 'btn cbi-button rq-btn-sm' }, [_('Scenario Presets ↗')])
+ 				])
+ 			]);
+@@ -2302,5 +2302,5 @@
+ 		sGlb.anonymous = false;
+ 
+-		o = sGlb.option(form.Flag, 'enabled', _('Master Smart SQM v2 Enable'));
++		o = sGlb.option(form.Flag, 'enabled', _('Master Smart SQM Enable'));
+ 		o.default = '1'; o.rmempty = false;
+ 
+--- a/po/templates/rtl9617c-qos-v2.pot
++++ b/po/templates/rtl9617c-qos-v2.pot
+@@ -2,5 +2,5 @@
+ msgstr "Content-Type: text/plain; charset=UTF-8\n"
+ 
+-msgid "Smart Hardware SQM v2"
++msgid "Smart Hardware SQM"
+ msgstr ""
+ msgid "Live SQM Cockpit"
+@@ -112,5 +112,5 @@
+ msgid "Pause refresh"
+ msgstr ""
+-msgid "Applying QoS v2 rules returned error code: %s"
++msgid "Applying QoS rules returned error code: %s"
+ msgstr ""
+ msgid "Apply failed: %s"
+@@ -118,5 +118,5 @@
+ msgid "Apply Rules Now"
+ msgstr ""
+-msgid "%s Smart Hardware SQM v2 · First-Packet DPI + Full ASIC Offload"
++msgid "%s Smart Hardware SQM · First-Packet DPI + Full ASIC Offload"
+ msgstr ""
+ msgid "Running · %s"
+@@ -280,5 +280,5 @@
+ msgid "Clears custom SQM rules, disables DPI delayed offload gate, and restores standard wire-speed hardware forwarding."
+ msgstr ""
+-msgid "One-Click SQM v2 Scenarios"
++msgid "One-Click SQM Scenarios"
+ msgstr ""
+ msgid "Zero Reboot"
+@@ -1221,5 +1221,5 @@
+ msgid "Fast-Path Smart Protections (nftables + ASIC)"
+ msgstr ""
+-msgid "Master Smart SQM v2 Enable"
++msgid "Master Smart SQM Enable"
+ msgstr ""
+ msgid "Pure TCP ACK Acceleration"
+@@ -2861,5 +2861,5 @@
+ msgid "Block App / Domain (Blacklist)"
+ msgstr ""
+-msgid "App & domain hardware rate limits and block rules are paused while Master Smart SQM v2 is off. Enable it in Live SQM Cockpit or Per-Device Rate Limiting."
++msgid "App & domain hardware rate limits and block rules are paused while Master Smart SQM is off. Enable it in Live SQM Cockpit or Per-Device Rate Limiting."
+ msgstr ""
+ msgid "Kernel DPI Module Upgrade Needed: "
+@@ -3614,5 +3614,5 @@
+ msgstr ""
+ 
+-msgid "All per-device hardware rate limits and silent-block blackholes are paused while Master Smart SQM v2 is off."
++msgid "All per-device hardware rate limits and silent-block blackholes are paused while Master Smart SQM is off."
+ msgstr ""
+ 
+@@ -3695,5 +3695,5 @@
+ msgstr ""
+ 
+-msgid "Disable Master Smart SQM v2 service? All hardware rate limits and silent-block rules will pause."
++msgid "Disable Master Smart SQM service? All hardware rate limits and silent-block rules will pause."
+ msgstr ""
+ 
+--- a/po/zh_Hans/rtl9617c-qos-v2.po
++++ b/po/zh_Hans/rtl9617c-qos-v2.po
+@@ -10,6 +10,6 @@
+ "Content-Transfer-Encoding: 8bit\n"
+ 
+-msgid "Smart Hardware SQM v2"
+-msgstr "智能硬件流控 v2"
++msgid "Smart Hardware SQM"
++msgstr "智能硬件流控"
+ msgid "Live SQM Cockpit"
+ msgstr "实时驾驶舱"
+@@ -120,12 +120,12 @@
+ msgid "Pause refresh"
+ msgstr "暂停刷新"
+-msgid "Applying QoS v2 rules returned error code: %s"
+-msgstr "应用 QoS v2 规则返回错误码：%s"
++msgid "Applying QoS rules returned error code: %s"
++msgstr "应用 QoS 规则返回错误码：%s"
+ msgid "Apply failed: %s"
+ msgstr "下发失败：%s"
+ msgid "Apply Rules Now"
+ msgstr "立即应用规则"
+-msgid "%s Smart Hardware SQM v2 · First-Packet DPI + Full ASIC Offload"
+-msgstr "%s 智能硬件流控 v2 · 首包七层 DPI + 全硬件 ASIC 卸载"
++msgid "%s Smart Hardware SQM · First-Packet DPI + Full ASIC Offload"
++msgstr "%s 智能硬件流控 · 首包七层 DPI + 全硬件 ASIC 卸载"
+ msgid "Running · %s"
+ msgstr "运行中 · %s"
+@@ -288,5 +288,5 @@
+ msgid "Clears custom SQM rules, disables DPI delayed offload gate, and restores standard wire-speed hardware forwarding."
+ msgstr "清空流控规则并关闭延迟卸载门控，恢复默认全线速 L3FE 硬件转发。"
+-msgid "One-Click SQM v2 Scenarios"
++msgid "One-Click SQM Scenarios"
+ msgstr "一键场景预设（热生效）"
+ msgid "Zero Reboot"
+@@ -299,5 +299,5 @@
+ msgstr "PE 协处理器 64 流裸机 FQ-CoDel（PON 上行抗缓冲膨胀）"
+ msgid "Live Smart Hardware SQM Cockpit"
+-msgstr "智能硬件流控 v2 实时驾驶舱"
++msgstr "智能硬件流控 实时驾驶舱"
+ msgid "Real-time 8-VoQ ASIC telemetry, First-Packet L7 DPI (TLS SNI / OAF / Anti-BT), Elephant & PPS Guard protection, and RTT Autorate status with zero steady-state CPU overhead."
+ msgstr "实时 8 队列硬件遥测、首包七层 DPI（TLS SNI / OpenAppFilter / 防 BT）、大象流与包率护栏、以及 RTT 动态调速状态，跑稳后保持稳态 0% CPU 卸载。"
+@@ -1231,6 +1231,6 @@
+ msgid "Fast-Path Smart Protections (nftables + ASIC)"
+ msgstr "快路径智能保护（nftables + 硬件队列）"
+-msgid "Master Smart SQM v2 Enable"
+-msgstr "总开关：启用智能硬件流控 v2"
++msgid "Master Smart SQM Enable"
++msgstr "总开关：启用智能硬件流控"
+ msgid "Pure TCP ACK Acceleration"
+ msgstr "纯 TCP ACK 提级加速"
+@@ -2875,6 +2875,6 @@
+ msgid "Block App / Domain (Blacklist)"
+ msgstr "新增应用 / 域名拉黑（黑名单）"
+-msgid "App & domain hardware rate limits and block rules are paused while Master Smart SQM v2 is off. Enable it in Live SQM Cockpit or Per-Device Rate Limiting."
+-msgstr "智能硬件流控 v2 总开关关闭期间，应用/域名硬件限速与拉黑拦截规则会暂停生效。请在实时驾驶舱或单设备限速页开启总开关。"
++msgid "App & domain hardware rate limits and block rules are paused while Master Smart SQM is off. Enable it in Live SQM Cockpit or Per-Device Rate Limiting."
++msgstr "智能硬件流控 总开关关闭期间，应用/域名硬件限速与拉黑拦截规则会暂停生效。请在实时驾驶舱或单设备限速页开启总开关。"
+ msgid "Kernel DPI Module Upgrade Needed: "
+ msgstr "需要更新内核 DPI 模块："
+@@ -3703,6 +3703,6 @@
+ msgstr "添加单设备硬件限速"
+ 
+-msgid "All per-device hardware rate limits and silent-block blackholes are paused while Master Smart SQM v2 is off."
+-msgstr "Smart SQM v2 总开关处于关闭状态，所有单设备硬件限速与静默拉黑规则均已暂停。"
++msgid "All per-device hardware rate limits and silent-block blackholes are paused while Master Smart SQM is off."
++msgstr "Smart SQM 总开关处于关闭状态，所有单设备硬件限速与静默拉黑规则均已暂停。"
+ 
+ msgid "Enable Master QoS"
+@@ -3784,6 +3784,6 @@
+ msgstr "暂未配置单设备限速或静默拉黑规则。可点击右上角「+ 拉黑设备（静默丢包）」静默丢弃指定设备流量，或点击「+ 添加设备限速」进行硬件限速。"
+ 
+-msgid "Disable Master Smart SQM v2 service? All hardware rate limits and silent-block rules will pause."
+-msgstr "确定关闭 Smart SQM v2 总开关？关闭后所有硬件限速与静默拉黑规则都将暂停。"
++msgid "Disable Master Smart SQM service? All hardware rate limits and silent-block rules will pause."
++msgstr "确定关闭 Smart SQM 总开关？关闭后所有硬件限速与静默拉黑规则都将暂停。"
+ 
+ msgid "Master QoS: On"
+--- a/root/usr/share/luci/menu.d/luci-app-rtl9617c-qos-v2.json
++++ b/root/usr/share/luci/menu.d/luci-app-rtl9617c-qos-v2.json
+@@ -1,5 +1,5 @@
+ {
+-	"admin/network/rtl9617c_qos_v2": {
+-		"title": "Smart Hardware SQM v2",
++	"admin/network/rtl9617c_qos": {
++		"title": "Smart Hardware SQM",
+ 		"order": 58,
+ 		"action": {
+@@ -10,5 +10,5 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_qos_v2/cockpit": {
++	"admin/network/rtl9617c_qos/cockpit": {
+ 		"title": "Live SQM Cockpit",
+ 		"order": 10,
+@@ -21,5 +21,5 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_qos_v2/conntrack": {
++	"admin/network/rtl9617c_qos/conntrack": {
+ 		"title": "Live Connections",
+ 		"order": 20,
+@@ -32,5 +32,5 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_qos_v2/rules": {
++	"admin/network/rtl9617c_qos/rules": {
+ 		"title": "DPI & Priority Rules",
+ 		"order": 30,
+@@ -43,5 +43,5 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_qos_v2/hosts": {
++	"admin/network/rtl9617c_qos/hosts": {
+ 		"title": "Per-Device Rate Limiting",
+ 		"order": 40,
+@@ -54,5 +54,5 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_qos_v2/applimit": {
++	"admin/network/rtl9617c_qos/applimit": {
+ 		"title": "App & Domain Rate Limiting",
+ 		"order": 45,
+@@ -66,5 +66,5 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_qos_v2/ports": {
++	"admin/network/rtl9617c_qos/ports": {
+ 		"title": "Port Shaping & Autorate",
+ 		"order": 50,
+@@ -77,5 +77,5 @@
+ 		}
+ 	},
+-	"admin/network/rtl9617c_qos_v2/te": {
++	"admin/network/rtl9617c_qos/te": {
+ 		"title": "WRED & Hardware Policers",
+ 		"order": 60,
+--- a/root/usr/share/rpcd/acl.d/luci-app-rtl9617c-qos-v2.json
++++ b/root/usr/share/rpcd/acl.d/luci-app-rtl9617c-qos-v2.json
+@@ -1,5 +1,5 @@
+ {
+ 	"luci-app-rtl9617c-qos-v2": {
+-		"description": "Manage RTL9617C Smart Hardware SQM v2, First-Packet L7 DPI, Live Conntrack, Autorate, and SoC Offload",
++		"description": "Manage RTL9617C Smart Hardware SQM, First-Packet L7 DPI, Live Conntrack, Autorate, and SoC Offload",
+ 		"read": {
+ 			"uci": [ "rtl9617c_qos_v2" ],
+--- a/root/usr/share/ucode/rtl9617c/qos_v2_probe.uc
++++ b/root/usr/share/ucode/rtl9617c/qos_v2_probe.uc
+@@ -633,5 +633,5 @@
+ 
+ /**
+- * Parse `tc -s qdisc show dev <dev>` combining QoS v2's structured parser
++ * Parse `tc -s qdisc show dev <dev>` combining QoS's structured parser
+  * with root qdisc kind detection (e.g., mq, fq_codel, noop blackhole).
+  */
+@@ -655,5 +655,5 @@
+ 
+ /**
+- * Run automated QoS v2 hardware-pipeline diagnostics from parsed telemetry snapshots.
++ * Run automated QoS hardware-pipeline diagnostics from parsed telemetry snapshots.
+  */
+ export function analyze_qos_probe(ctx) {
+@@ -783,9 +783,9 @@
+ 		add_check('hostpol_sync', 'warn', 'Host Policing UCI/HW sync',
+ 			`Rate mismatch: ${join('; ', rate_mismatch)}`,
+-			'Re-apply QoS v2 (`reload`) to synchronize UCI rates into hardware.');
++			'Re-apply QoS (`reload`) to synchronize UCI rates into hardware.');
+ 	} else if (length(extra_hw) > 0 && length(uci_hosts) > 0) {
+ 		add_check('hostpol_sync', 'warn', 'Host Policing UCI/HW sync',
+ 			`Extra unconfigured HW entries: ${join(', ', extra_hw)}`,
+-			'Re-apply QoS v2 or remove stale manual hostpol entries.');
++			'Re-apply QoS or remove stale manual hostpol entries.');
+ 	} else if (hostpol.vmeters_used >= hostpol.vmeters_max || hostpol.entries_used >= hostpol.entries_max) {
+ 		add_check('hostpol_sync', 'warn', 'Host Policing table capacity',
+@@ -1096,5 +1096,5 @@
+ 		add_check('port_qdisc', 'warn', 'Port shaper UCI/HW sync',
+ 			`Mismatch: ${join('; ', shaper_mismatch)}`,
+-			'Re-apply QoS v2 port configuration.');
++			'Re-apply QoS port configuration.');
+ 	} else if (length(port_reports) > 0) {
+ 		add_check('port_qdisc', 'pass', 'Port shaper & qdisc',
+@@ -1109,5 +1109,5 @@
+ 		add_check('port_ingress_policer', 'warn', 'Port ingress policer UCI/HW sync',
+ 			`Mismatch: ${join('; ', policer_mismatch)}`,
+-			'Re-apply QoS v2 port configuration and verify /sys/kernel/debug/rtl9617c_te/port_policer.');
++			'Re-apply QoS port configuration and verify /sys/kernel/debug/rtl9617c_te/port_policer.');
+ 	} else if (policer_active_cnt > 0) {
+ 		add_check('port_ingress_policer', 'pass', 'Port ingress policer (L3TE+L2TE)',
