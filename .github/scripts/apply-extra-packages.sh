@@ -10,7 +10,7 @@
 #   OPT_RTL9617C_QOS_V1 / OPT_RTL9617C_IPTV_V2 / OPT_RTL9617C_MULTIWAN /
 #   OPT_RTL9617C_STATUS_TEMP
 #       true | false（PON/PE/QoS-v2/IPTV/状态挂件默认 true，QoS-v1/MultiWAN 默认 false）
-#   OPT_OPENCLASH / OPT_PASSWALL2 / OPT_MOSDNS / OPT_LUCKY / OPT_WIREGUARD
+#   OPT_OPENCLASH / OPT_PASSWALL2 / OPT_MOSDNS / OPT_LUCKY / OPT_WIREGUARD / OPT_MIHOMO
 #       true | false（默认 false）
 #   EXTRA_PACKAGES
 #       空格 / 逗号分隔的额外 package 名
@@ -59,6 +59,11 @@ echo "=========================================="
 # ---------------------------------------------------------
 if [ "${OPT_RTL9617C_QOS_V1:-false}" = "true" ] && [ "${OPT_RTL9617C_QOS_V2:-true}" = "true" ]; then
   echo "::error::rtl9617c_qos_v1 与 rtl9617c_qos_v2 互斥，请只勾选其中一个"
+  exit 1
+fi
+
+if [ "${OPT_OPENCLASH:-false}" = "true" ] && [ "${OPT_MIHOMO:-false}" = "true" ]; then
+  echo "::error::openclash 与 mihomo 互斥，请只勾选其中一个"
   exit 1
 fi
 
@@ -117,6 +122,11 @@ if [ "${OPT_OPENCLASH:-false}" = "true" ]; then
   # OpenClash 硬依赖 dnsmasq-full，与基础配置中的 dnsmasq 互斥
   enable_pkg dnsmasq-full
   disable_pkg dnsmasq
+fi
+
+if [ "${OPT_MIHOMO:-false}" = "true" ]; then
+  echo "--- 插件: Mihomo (Nikki + mihomo-meta 内核) ---"
+  enable_pkg luci-app-nikki
 fi
 
 if [ "${OPT_PASSWALL2:-false}" = "true" ]; then

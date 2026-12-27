@@ -277,6 +277,7 @@ ADD_ZEROTIER_LUCI="${ADD_ZEROTIER_LUCI:-true}"  # luci-app-zerotier（若上游 
 
 ADD_PASSWALL2="${ADD_PASSWALL2:-false}"   # luci-app-passwall2
 ADD_OPENCLASH="${ADD_OPENCLASH:-false}"   # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
+ADD_MIHOMO="${ADD_MIHOMO:-false}"         # Mihomo (Nikki + mihomo-meta) 透明代理
 ADD_MOSDNS="${ADD_MOSDNS:-false}"         # luci-app-mosdns
 ADD_LUCKY="${ADD_LUCKY:-false}"           # luci-app-lucky（DDNS + 反向代理）
 
@@ -344,6 +345,16 @@ if [ "$ADD_OPENCLASH" = "true" ]; then
   if [ ! -f "$PKG_DIR/luci-app-openclash/Makefile" ]; then
     echo "::error::luci-app-openclash Makefile 不存在（OpenClash 仓库结构可能变化）"
     exit 1
+  fi
+fi
+
+# ---------------------------------------------------------
+# mihomo / nikki（Mihomo 内核的 OpenWrt 实现）
+# ---------------------------------------------------------
+if [ "$ADD_MIHOMO" = "true" ]; then
+  if ! grep -q '^src-git mihomo ' feeds.conf.default; then
+    echo "src-git mihomo https://github.com/nikkinikki-org/OpenWrt-nikki.git;main" >> feeds.conf.default
+    echo "✅ 已追加 mihomo feed: OpenWrt-nikki（nikki / mihomo-meta）"
   fi
 fi
 

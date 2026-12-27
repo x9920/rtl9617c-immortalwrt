@@ -153,6 +153,11 @@ on:
         required: false
         default: true
         type: boolean
+      mihomo:
+        description: '可选插件：Mihomo（Nikki + mihomo-meta 内核，透明代理；与 openclash 互斥）'
+        required: false
+        default: false
+        type: boolean
 
 # =========================================================
 # 机型表（与上面 profile 下拉的 options 一一对应，改机型时两处一起改）
@@ -272,6 +277,7 @@ jobs:
     - name: Load custom feeds
       env:
         ADD_OPENCLASH: ${{ github.event.inputs.openclash || 'false' }}
+        ADD_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
         ADD_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
         ADD_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         ADD_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
@@ -360,6 +366,7 @@ jobs:
         OPT_RTL9617C_MULTIWAN: ${{ github.event.inputs.rtl9617c_multiwan || 'false' }}
         OPT_RTL9617C_STATUS_TEMP: ${{ github.event.inputs.rtl9617c_status_temp || 'true' }}
         OPT_OPENCLASH: ${{ github.event.inputs.openclash || 'false' }}
+        OPT_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
         OPT_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
         OPT_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         OPT_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
