@@ -86,6 +86,8 @@ apply_feed_patch() {
 }
 apply_feed_patch rtl9617c-pon-control rtl9617c-pon-control-gpon.patch
 apply_feed_patch luci-app-rtl9617c-pon luci-app-rtl9617c-pon-gpon.patch
+# 修复 PON 包旧轻量 IPTV 菜单与去 v2 后 admin/onu/iptv 的 key 冲突
+apply_feed_patch luci-app-rtl9617c-pon luci-app-rtl9617c-pon-fix-iptv-menu.patch
 apply_feed_patch luci-app-rtl9617c-qos-v2 luci-app-rtl9617c-qos-v2-drop-v2.patch
 apply_feed_patch luci-app-rtl9617c-iptv-v2 luci-app-rtl9617c-iptv-v2-drop-v2.patch
 

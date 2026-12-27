@@ -1,0 +1,11 @@
+--- a/root/usr/share/luci/menu.d/luci-app-rtl9617c-pon.json
++++ b/root/usr/share/luci/menu.d/luci-app-rtl9617c-pon.json
+@@ -21,7 +21,7 @@
+     "action": {"type": "view", "path": "rtl9617c/internet"},
+     "depends": {"fs": {"/usr/share/luci/menu.d/luci-app-rtl9617c-multiwan.json": "absent"}}
+   },
+-  "admin/onu/iptv": {
++  "admin/onu/iptv_basic": {
+     "title": "IPTV & Multicast", "order": 50,
+     "action": {"type": "view", "path": "rtl9617c/iptv"},
+     "depends": {"fs": {"/usr/share/luci/menu.d/luci-app-rtl9617c-iptv-v2.json": "absent"}}
