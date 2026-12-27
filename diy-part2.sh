@@ -55,6 +55,36 @@ else
   echo "::warning::files/www/iptv.m3u8 不存在，固件将不含 IPTV 列表"
 fi
 
+
+# ---------------------------------------------------------
+# 3. 为 Youhua PT1500-H10 2.5G 打开 GPON 协议支持
+#    内核主树已自带 pon/itu/gpon.c 与 pon_serdes_gpon.bin，
+#    但 rtl9617c-packages 的 PT1500-H10 默认模式与 LuCI 白名单
+#    只放行 epon-d10g / xgpon。此处对 feeds 子模块打最小补丁：
+#      - 首次启动 one-shot 将 PT1500-H10 默认 mode 切到 gpon
+#      - LuCI 线路协议下拉为 PT1500/PT1570 增加 gpon 选项
+#    幂等：重复执行安全；补丁无法应用则显式报错，避免编出无 GPON 的固件。
+# ---------------------------------------------------------
+GPON_PATCH_DIR="$GITHUB_WORKSPACE/patches"
+apply_feed_patch() {
+  local sub="$1" patch="$2" target="feeds/rtl9617c/$1"
+  if [ ! -d "$target" ]; then
+    echo "::error::PON feed 子模块不存在: $target"
+    exit 1
+  fi
+  if (cd "$target" && git apply --check --quiet "$GPON_PATCH_DIR/$patch" 2>/dev/null); then
+    (cd "$target" && git apply "$GPON_PATCH_DIR/$patch")
+    echo "✅ 已应用 $patch -> $target"
+  elif (cd "$target" && git apply --reverse --check --quiet "$GPON_PATCH_DIR/$patch" 2>/dev/null); then
+    echo "✅ $patch 已存在于 $target（跳过）"
+  else
+    echo "::error::$patch 无法应用到 $target（上游 feed 已变更？）"
+    exit 1
+  fi
+}
+apply_feed_patch rtl9617c-pon-control rtl9617c-pon-control-gpon.patch
+apply_feed_patch luci-app-rtl9617c-pon luci-app-rtl9617c-pon-gpon.patch
+
 echo "=========================================="
 echo "diy-part2.sh 完成"
 echo "=========================================="

@@ -1,0 +1,42 @@
+--- a/root/usr/share/rpcd/ucode/luci.rtl9617c-pon
++++ b/root/usr/share/rpcd/ucode/luci.rtl9617c-pon
+@@ -1435,16 +1435,18 @@
+ 	let board = trim(read_text('/tmp/sysinfo/board_name') ?? '');
+ 	/* Line protocols are gated by optical front-end capability (board profile
+ 	 * plus live BOSA IC detection). Asymmetric 10G/2.5G boards expose
+-	 * ['epon-d10g', 'xgpon']; 10G/10G symmetric BOSA ICs (Semtech GN28L96)
+-	 * unlock 'epon-bi10g' and 'xgspon', while 2.5G BOSA ICs (GN25L95/98)
+-	 * stay restricted to ['gpon', 'epon']. */
++	 * ['epon-d10g', 'xgpon']; Youhua PT1500 / PT1570 boards additionally expose
++	 * 'gpon' (native pon_serdes_gpon.bin + GPON MAC/OMCI support); 10G/10G
++	 * symmetric BOSA ICs (Semtech GN28L96) unlock 'epon-bi10g' and 'xgspon',
++	 * while 2.5G BOSA ICs (GN25L95/98) stay restricted to ['gpon', 'epon']. */
+ 	let defaultModes = ['epon-d10g', 'xgpon'];
++	let xponGponModes = ['epon-d10g', 'xgpon', 'gpon'];
+ 	let profiles = [
+ 		{ prefix: 'tianyi,tyfza1', vendor_id: 'TYZD', oam_model: 'FZA1', equipment_id: 'TYFZA1', hardware_version: 'V1.0.0', software_version: 'V1.0.4', omcc_version: '0x80', modes: defaultModes },
+ 		{ prefix: 'tianyi,tyfca1', vendor_id: 'TYZD', oam_model: 'FCA1', equipment_id: 'TYFCA1', hardware_version: 'V1.0.0', software_version: 'V1.0.4', omcc_version: '0x80', modes: ['gpon', 'epon'] },
+-		{ prefix: 'youhua,pt1500-h01', vendor_id: 'YHTC', oam_model: '1500', equipment_id: 'PT1500-H01', hardware_version: 'PT1500R_V01', software_version: 'V6.05.1001', omcc_version: '0xb0', modes: defaultModes },
+-		{ prefix: 'youhua,pt1500', vendor_id: 'YHTC', oam_model: '1500', equipment_id: 'PT1500-H10', hardware_version: 'PT1500R_V01', software_version: 'V6.05.1001', omcc_version: '0xb0', modes: defaultModes },
+-		{ prefix: 'youhua,pt1570', vendor_id: 'YHTC', oam_model: '1570', equipment_id: 'PT1570-H10-C', hardware_version: 'V21.13.22', software_version: '3.04.15722U01', omcc_version: '0xb0', modes: defaultModes }
++		{ prefix: 'youhua,pt1500-h01', vendor_id: 'YHTC', oam_model: '1500', equipment_id: 'PT1500-H01', hardware_version: 'PT1500R_V01', software_version: 'V6.05.1001', omcc_version: '0xb0', modes: xponGponModes },
++		{ prefix: 'youhua,pt1500', vendor_id: 'YHTC', oam_model: '1500', equipment_id: 'PT1500-H10', hardware_version: 'PT1500R_V01', software_version: 'V6.05.1001', omcc_version: '0xb0', modes: xponGponModes },
++		{ prefix: 'youhua,pt1570', vendor_id: 'YHTC', oam_model: '1570', equipment_id: 'PT1570-H10-C', hardware_version: 'V21.13.22', software_version: '3.04.15722U01', omcc_version: '0xb0', modes: xponGponModes }
+ 	];
+ 	let defaults = {
+ 		vendor_id: 'OWRT',
+--- a/htdocs/luci-static/resources/view/network/rtl9617c-pon.js
++++ b/htdocs/luci-static/resources/view/network/rtl9617c-pon.js
+@@ -7,9 +7,10 @@
+ 
+ /* Line protocols come from the backend board profile (factory_identity in
+  * status RPC). The view is board-agnostic; this list is only a safe fallback
+- * when the RPC is unavailable. Keep it in sync with defaultModes in
++ * when the RPC is unavailable. Includes 'gpon' for Youhua PT1500/PT1570
++ * boards; keep it in sync with xponGponModes in
+  * root/usr/share/rpcd/ucode/luci.rtl9617c-pon. */
+-var defaultModes = ['epon-d10g', 'xgpon'];
++var defaultModes = ['epon-d10g', 'xgpon', 'gpon'];
+ var eponModes = ['epon', 'epon-d10g', 'epon-bi10g'];
+ var ituModes = ['gpon', 'xgpon', 'xgspon'];
+ 
