@@ -315,12 +315,17 @@ jobs:
           - variant: clean
             openclash: 'false'
             passwall2: 'false'
+            # 公开 Release，任何人可见下载
+            draft: 'false'
           - variant: openclash
             openclash: 'true'
             passwall2: 'false'
+            # 草稿 Release：仅仓库写入权限者（本人登录）可见/可下载
+            draft: 'true'
           - variant: passwall2
             openclash: 'false'
             passwall2: 'true'
+            draft: 'true'
     env:
       VARIANT: ${{ matrix.variant }}
       VARIANT_SUFFIX: -${{ matrix.variant }}
@@ -1303,6 +1308,9 @@ jobs:
           echo "- 机型: \`${PROFILE}\`"
           echo "- 构建: $(date +'%Y-%m-%d %H:%M:%S %Z')"
           echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ matrix.openclash }}, PassWall2: ${{ matrix.passwall2 }}）"
+          if [ "${{ matrix.draft }}" = "true" ]; then
+            echo "- 可见性: 私有草稿（不公开，仅仓库所有者登录后可见/可下载）"
+          fi
         } > release.txt
         echo "status=success" >> "$GITHUB_OUTPUT"
 
@@ -1314,6 +1322,8 @@ jobs:
       with:
         tag_name: ${{ steps.tag.outputs.release_tag }}
         body_path: release.txt
+        # clean 公开；openclash / passwall2 为草稿，不对外公开下载
+        draft: ${{ matrix.draft }}
         files: ${{ env.FIRMWARE }}/*
 
     - name: Delete workflow runs
@@ -1324,26 +1334,34 @@ jobs:
         keep_minimum_runs: 2
 
     # 只保留 3 天以内的 release（连 tag 一起删），并至少保留最新 2 个防止误删当天版本。
+    # 用 API 取列表：gh release list 默认不含草稿，而 openclash/passwall2 都是草稿 Release。
     - name: Remove old Releases (3 days)
       if: env.UPLOAD_RELEASE == 'true' && !cancelled()
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        echo "现有 release："
-        gh release list --limit 100
+        echo "现有 release（含草稿）："
+        gh api "repos/${{ github.repository }}/releases?per_page=100" > /tmp/releases.json
+        jq -r '.[] | "\(.tag_name)\t draft=\(.draft)\t \(.created_at)"' /tmp/releases.json
         CUTOFF=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
-        echo "删除创建时间早于 ${CUTOFF} 的 release"
-        gh release list --limit 100 --json tagName,createdAt > /tmp/releases.json
+        echo "删除创建时间早于 ${CUTOFF} 的 release（保留最新 2 个）"
         jq -r --arg c "$CUTOFF" \
-          'sort_by(.createdAt) | reverse | .[2:] | map(select(.createdAt < $c)) | .[].tagName' \
-          /tmp/releases.json > /tmp/old-tags.txt
-        while IFS= read -r tag; do
-          if [ -z "$tag" ]; then
+          'sort_by(.created_at) | reverse | .[2:] | map(select(.created_at < $c)) | .[] | "\(.id)\t\(.tag_name)\t\(.draft)"' \
+          /tmp/releases.json > /tmp/old-releases.txt
+        while IFS=$'\t' read -r rid tag is_draft; do
+          if [ -z "$rid" ]; then
             continue
           fi
-          echo "删除旧 release: $tag"
-          gh release delete "$tag" --yes --cleanup-tag || echo "警告：$tag 删除失败，跳过"
-        done < /tmp/old-tags.txt
+          echo "删除旧 release: $tag (id=${rid}, draft=${is_draft})"
+          # 按 id 删除 release 本体（草稿也能删）
+          if gh api -X DELETE "repos/${{ github.repository }}/releases/${rid}" >/dev/null; then
+            # 已发布版本再清理同名 git tag；草稿通常没有远端 tag，失败忽略即可
+            gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/${tag}" >/dev/null 2>&1 \
+              || echo "  提示：tag ${tag} 不存在或已清理"
+          else
+            echo "警告：release ${tag} 删除失败，跳过"
+          fi
+        done < /tmp/old-releases.txt
 
     # 清理超过 3 天的旧 artifact（新建 artifact 已设 retention-days: 3）
     - name: Remove old Artifacts (3 days)
