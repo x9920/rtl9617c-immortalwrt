@@ -1,5 +1,5 @@
 #
-# 每日云编译（同步上游 + 纯净版/增强版 + 3 天保留）—— 本仓库唯一工作流
+# 每日云编译（同步上游 + 三版本 + 3 天保留）—— 本仓库唯一工作流
 #
 # 触发时间：北京时间每天 03:00（GitHub cron 为 UTC，0 19 * * * = CST 次日 03:00）
 # 同步策略：git merge --no-ff -X ours <upstream>/master
@@ -7,15 +7,16 @@
 #   - 本地自定义文件（相对 merge-base 改过的文件）：冲突与内容一律以本地为准，
 #     并在合并后逐一校验 blob SHA，保证字节级原样保留；本地主动删除的文件保持删除
 #   - 合并提交带 [skip ci]，不会二次触发 push 编译
-# 两版本：串行编「纯净版 clean」「增强版 enhanced」，Release 标签分别带
-#   -clean / -enhanced 后缀；串行使两版共享工具链、ccache、dl 缓存
+# 三版本：串行编「纯净版 clean」「OpenClash 版」「PassWall2 版」，Release 标签后缀
+#   -clean / -openclash / -passwall2；串行使三版共享工具链、ccache、dl 缓存
 #   - clean：不带 zmesh、去掉原集成的 frpc（公开 Release）
-#   - enhanced：OpenClash + xxmesh/ZMesh + DDNS-Go（草稿 Release，不公开下载）
-# 可见性：enhanced 为草稿 Release（draft: true），仅仓库所有者登录后可见/可下载
+#   - openclash：OpenClash + xxmesh/ZMesh + DDNS-Go + frpc（草稿，不公开）
+#   - passwall2：PassWall2 + xxmesh/ZMesh + DDNS-Go + frpc（草稿，不公开）
+# 可见性：openclash / passwall2 为草稿 Release（draft: true），仅仓库所有者登录后可见/可下载
 # 保留策略：Release（含草稿）/ Artifact / Workflow Run 只保留 3 天以内
 #
 
-name: 每日云编译（同步上游 + 纯净版/增强版）
+name: 每日云编译（同步上游 + 三版本）
 
 on:
   schedule:
@@ -306,7 +307,7 @@ jobs:
 
 
   # ------------------------------------------------------------------
-  # 2. 两版本串行编译（max-parallel: 1，保证工具链 / ccache / dl 缓存互相复用）
+  # 2. 三版本串行编译（max-parallel: 1，保证工具链 / ccache / dl 缓存互相复用）
   # ------------------------------------------------------------------
   build:
     needs: sync-upstream
@@ -317,17 +318,26 @@ jobs:
         include:
           - variant: clean
             openclash: 'false'
+            passwall2: 'false'
             zmesh: 'false'
             frp: 'false'
             ddns_go: 'false'
             # 公开 Release，任何人可见下载
             draft: 'false'
-          - variant: enhanced
+          - variant: openclash
             openclash: 'true'
+            passwall2: 'false'
             zmesh: 'true'
             frp: 'true'
             ddns_go: 'true'
             # 草稿 Release：仅仓库写入权限者（本人登录）可见/可下载
+            draft: 'true'
+          - variant: passwall2
+            openclash: 'false'
+            passwall2: 'true'
+            zmesh: 'true'
+            frp: 'true'
+            ddns_go: 'true'
             draft: 'true'
     env:
       VARIANT: ${{ matrix.variant }}
@@ -351,7 +361,7 @@ jobs:
         echo "Branch    : ${REPO_BRANCH}"
         echo "SoC       : ${SOC}"
         echo "Profile   : ${PROFILE}"
-        echo "Variant   : ${{ matrix.variant }} (OpenClash=${{ matrix.openclash }}, ZMesh=${{ matrix.zmesh }}, FRP=${{ matrix.frp }}, DDNS-Go=${{ matrix.ddns_go }})"
+        echo "Variant   : ${{ matrix.variant }} (OpenClash=${{ matrix.openclash }}, PassWall2=${{ matrix.passwall2 }}, ZMesh=${{ matrix.zmesh }}, FRP=${{ matrix.frp }}, DDNS-Go=${{ matrix.ddns_go }})"
         echo "Config    : ${CONFIG_NAME}"
         echo "Runner    : $(lsb_release -ds 2>/dev/null || echo unknown)"
         echo "=========================================="
@@ -399,6 +409,7 @@ jobs:
       env:
         ADD_OPENCLASH: ${{ matrix.openclash }}
         ADD_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
+        ADD_PASSWALL2: ${{ matrix.passwall2 }}
         ADD_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         ADD_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         ADD_FTTR: ${{ github.event.inputs.rtl9617c_fttr || 'true' }}
@@ -488,6 +499,7 @@ jobs:
         OPT_RTL9617C_STATUS_TEMP: ${{ github.event.inputs.rtl9617c_status_temp || 'true' }}
         OPT_OPENCLASH: ${{ matrix.openclash }}
         OPT_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
+        OPT_PASSWALL2: ${{ matrix.passwall2 }}
         OPT_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         OPT_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         OPT_WIREGUARD: ${{ github.event.inputs.wireguard || 'false' }}
@@ -1317,7 +1329,7 @@ jobs:
           echo "- SoC: \`${SOC}\`"
           echo "- 机型: \`${PROFILE}\`"
           echo "- 构建: $(date +'%Y-%m-%d %H:%M:%S %Z')"
-          echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ matrix.openclash }}, ZMesh: ${{ matrix.zmesh }}, DDNS-Go: ${{ matrix.ddns_go }}, FRP: ${{ matrix.frp }}）"
+          echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ matrix.openclash }}, PassWall2: ${{ matrix.passwall2 }}, ZMesh: ${{ matrix.zmesh }}, DDNS-Go: ${{ matrix.ddns_go }}, FRP: ${{ matrix.frp }}）"
           if [ "${{ matrix.draft }}" = "true" ]; then
             echo "- 可见性: 私有草稿（不公开，仅仓库所有者登录后可见/可下载）"
           fi
@@ -1332,7 +1344,7 @@ jobs:
       with:
         tag_name: ${{ steps.tag.outputs.release_tag }}
         body_path: release.txt
-        # clean 公开；enhanced 为草稿，不对外公开下载
+        # clean 公开；openclash / passwall2 为草稿，不对外公开下载
         draft: ${{ matrix.draft }}
         files: ${{ env.FIRMWARE }}/*
 
@@ -1344,7 +1356,7 @@ jobs:
         keep_minimum_runs: 2
 
     # 只保留 3 天以内的 release（连 tag 一起删），并至少保留最新 2 个防止误删当天版本。
-    # 用 API 取列表：gh release list 默认不含草稿，而 enhanced 是草稿 Release。
+    # 用 API 取列表：gh release list 默认不含草稿，而 openclash/passwall2 都是草稿 Release。
     - name: Remove old Releases (3 days)
       if: env.UPLOAD_RELEASE == 'true' && !cancelled()
       env:
