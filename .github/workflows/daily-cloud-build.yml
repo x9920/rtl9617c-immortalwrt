@@ -5,7 +5,7 @@
 # 同步策略：git merge --no-ff -X ours <upstream>/master
 #   - 上游新增/修改而本地未改动的文件：自动合入
 #   - 本地自定义文件（相对 merge-base 改过的文件）：冲突与内容一律以本地为准，
-#     并在合并后逐一校验 blob SHA，保证字节级原样保留
+#     并在合并后逐一校验 blob SHA，保证字节级原样保留；本地主动删除的文件保持删除
 #   - 合并提交带 [skip ci]，不会二次触发 push 编译
 # 双版本：串行编「基础版（无 OpenClash）」与「OpenClash 版」，Release 标签分别带
 #   -clean / -openclash 后缀；串行使两版共享工具链、ccache、dl 缓存
@@ -238,26 +238,51 @@ jobs:
 
           BASE=$(git merge-base HEAD "upstream/${UPSTREAM_BRANCH}")
           LOCAL_FILES="${RUNNER_TEMP}/local-changed.txt"
+          DELETED_FILES="${RUNNER_TEMP}/local-deleted.txt"
           git diff --name-only "$BASE" "$BEFORE" > "$LOCAL_FILES" || true
-          echo "--- 本地自定义改动文件（共 $(wc -l < "$LOCAL_FILES") 个，全部原样保留）---"
+          git diff --name-only --diff-filter=D "$BASE" "$BEFORE" > "$DELETED_FILES" || true
+          echo "--- 本地自定义改动（共 $(wc -l < "$LOCAL_FILES") 个，全部原样保留）---"
           cat "$LOCAL_FILES"
+          echo "--- 本地主动删除的文件（保持删除）---"
+          cat "$DELETED_FILES"
 
           # -X ours：冲突块取 fork 本地版本；--no-ff 保证总是生成合并提交
           if ! git merge --no-ff -X ours \
                  -m "chore: sync upstream ${UPSTREAM_REPO} [skip ci]" \
                  "upstream/${UPSTREAM_BRANCH}"; then
-            echo "::error::上游合并出现无法自动解决的冲突，请手动处理"
-            git status --short
-            exit 1
+            # 仅自动解决「本地主动删除、上游修改」的 modify/delete 冲突：保持本地删除
+            CONFLICTED=$(git diff --name-only --diff-filter=U)
+            UNRESOLVED=""
+            while IFS= read -r f; do
+              [ -z "$f" ] && continue
+              if grep -qxF "$f" "$DELETED_FILES"; then
+                echo "保持本地删除: $f"
+                git rm -f -- "$f" >/dev/null
+              else
+                UNRESOLVED="$UNRESOLVED $f"
+              fi
+            done <<< "$CONFLICTED"
+            if [ -n "$UNRESOLVED" ]; then
+              echo "::error::上游合并出现无法自动解决的冲突:$UNRESOLVED"
+              git status --short
+              exit 1
+            fi
+            git commit --no-edit
           fi
 
-          # 二次保护：逐文件校验本地自定义内容的 blob SHA，如有偏差则恢复本地版本
+          # 二次保护：逐文件校验本地改动（含本地主动删除的文件）
           RESTORE_NEEDED=0
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             OLD_BLOB=$(git rev-parse "${BEFORE}:${f}" 2>/dev/null || true)
             NEW_BLOB=$(git rev-parse "HEAD:${f}" 2>/dev/null || true)
-            if [ -z "$OLD_BLOB" ] || [ "$OLD_BLOB" != "$NEW_BLOB" ]; then
+            if [ -z "$OLD_BLOB" ]; then
+              if [ -n "$NEW_BLOB" ]; then
+                echo "::warning::保持本地删除: $f"
+                git rm -f -- "$f" >/dev/null
+                RESTORE_NEEDED=1
+              fi
+            elif [ "$OLD_BLOB" != "$NEW_BLOB" ]; then
               echo "::warning::恢复本地自定义文件: $f"
               mkdir -p "$(dirname "$f")"
               git show "${BEFORE}:${f}" > "$f"
