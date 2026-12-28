@@ -132,6 +132,10 @@ fi
 if [ "${OPT_PASSWALL2:-false}" = "true" ]; then
   echo "--- 插件: PassWall 2 ---"
   enable_pkg luci-app-passwall2
+  # PassWall2 透明代理硬依赖 dnsmasq-full（Makefile: select PACKAGE_dnsmasq-full），
+  # 与基础配置中的 dnsmasq 互斥；显式勾选以放行 required-packages.txt 的 !dnsmasq-full
+  enable_pkg dnsmasq-full
+  disable_pkg dnsmasq
 fi
 
 if [ "${OPT_MOSDNS:-false}" = "true" ]; then
