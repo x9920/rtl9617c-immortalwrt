@@ -161,6 +161,13 @@ if [ "${OPT_WIREGUARD:-false}" = "true" ]; then
   enable_pkg luci-proto-wireguard
 fi
 
+# xxmesh / ZMesh：luci-app-zmesh 依赖 zmeshd + zmesh-ctl + zmeshd-ir（+ ip-bridge），
+# 由包依赖自动拉入；zmeshd-ir 默认 CONFIG_ZMESH_BUILD_FULL=y，8 个协议模块全编入
+if [ "${OPT_XXMESH:-true}" = "true" ]; then
+  echo "--- 插件: xxmesh / ZMesh (Mesh 控制端 + 802.11k/v/r 漫游) ---"
+  enable_pkg luci-app-zmesh
+fi
+
 if [ -n "${EXTRA_PACKAGES:-}" ]; then
   echo "--- 额外 package: ${EXTRA_PACKAGES} ---"
   set -f

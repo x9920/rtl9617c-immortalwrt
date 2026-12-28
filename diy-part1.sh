@@ -280,6 +280,7 @@ ADD_OPENCLASH="${ADD_OPENCLASH:-false}"   # luci-app-openclash ⚠ 依赖 Ruby/R
 ADD_MIHOMO="${ADD_MIHOMO:-false}"         # Mihomo (Nikki + mihomo-meta) 透明代理
 ADD_MOSDNS="${ADD_MOSDNS:-false}"         # luci-app-mosdns
 ADD_LUCKY="${ADD_LUCKY:-false}"           # luci-app-lucky（DDNS + 反向代理）
+ADD_XXMESH="${ADD_XXMESH:-true}"          # xxmesh / ZMesh（Mesh 控制端 + 802.11k/v/r 漫游 + LuCI）
 
 USES_IMMORTAL_LUCI=false
 if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
@@ -389,6 +390,24 @@ if [ "$ADD_LUCKY" = "true" ]; then
     echo "::error::luci-app-lucky 目录结构不符（缺少 luci-app-lucky/Makefile）"
     exit 1
   fi
+fi
+
+# ---------------------------------------------------------
+# xxmesh / ZMesh（跨厂商 Wi-Fi Mesh 控制端 + 802.11k/v/r 漫游引擎 + LuCI）
+# 仓库根下是 zmesh/（zmeshd + zmeshd-ir + zmesh-ctl + 协议模块）与
+# luci-app-zmesh/ 两个标准 OpenWrt 包目录；整仓 clone 到 package/custom/xxmesh，
+# OpenWrt 会递归扫描子目录里的 Makefile。
+# ---------------------------------------------------------
+if [ "$ADD_XXMESH" = "true" ]; then
+  if ! clone https://github.com/xxxpush/xxmesh "$PKG_DIR/xxmesh" main; then
+    echo "::error::xxmesh 拉取失败"
+    exit 1
+  fi
+  if [ ! -f "$PKG_DIR/xxmesh/zmesh/Makefile" ] || [ ! -f "$PKG_DIR/xxmesh/luci-app-zmesh/Makefile" ]; then
+    echo "::error::xxmesh 目录结构不符（缺少 zmesh/Makefile 或 luci-app-zmesh/Makefile）"
+    exit 1
+  fi
+  echo "✅ 已就绪: xxmesh（zmesh + luci-app-zmesh）"
 fi
 
 # ---------------------------------------------------------

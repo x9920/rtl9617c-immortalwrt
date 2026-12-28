@@ -151,6 +151,11 @@ on:
         required: false
         default: false
         type: boolean
+      xxmesh:
+        description: '内置组件：xxmesh / ZMesh（跨厂商 Wi-Fi Mesh 控制端 + 802.11k/v/r 漫游引擎 + LuCI，三个版本默认都编入）'
+        required: false
+        default: true
+        type: boolean
 
   
 env:
@@ -403,6 +408,7 @@ jobs:
         ADD_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         ADD_FTTR: ${{ github.event.inputs.rtl9617c_fttr || 'true' }}
         ADD_FXS: ${{ github.event.inputs.rtl9617c_fxs || 'true' }}
+        ADD_XXMESH: ${{ github.event.inputs.xxmesh || 'true' }}
       run: |
         [ -n "$FEEDS_CONF" ] && [ -e "$FEEDS_CONF" ] && mv "$FEEDS_CONF" openwrt/feeds.conf.default
         chmod +x "$DIY_P1_SH"
@@ -491,6 +497,7 @@ jobs:
         OPT_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         OPT_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         OPT_WIREGUARD: ${{ github.event.inputs.wireguard || 'false' }}
+        OPT_XXMESH: ${{ github.event.inputs.xxmesh || 'true' }}
         EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages || '' }}
         OPTIONAL_PACKAGES_FILE: ${{ runner.temp }}/optional-packages.txt
       run: |
