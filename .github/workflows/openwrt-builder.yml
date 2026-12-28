@@ -159,6 +159,56 @@ on:
         default: false
         type: boolean
 
+  # 由 daily-cloud-build.yml 复用：依次编译「基础版 / OpenClash 版」
+  # 统一使用 string 类型，方便与 workflow_dispatch 的 inputs 用同一套 || 回退表达式
+  workflow_call:
+    inputs:
+      profile:
+        description: '机型'
+        required: false
+        default: 'youhua_pt1500_h10_2p5g'
+        type: string
+      config_file:
+        description: '配置文件（auto 或路径）'
+        required: false
+        default: 'auto'
+        type: string
+      openclash:
+        description: '是否启用 OpenClash 插件（true / false）'
+        required: false
+        default: 'false'
+        type: string
+      variant:
+        description: '版本标识，用于区分 artifact 名与 Release 标签（如 clean / openclash）'
+        required: false
+        default: ''
+        type: string
+      upload_release:
+        description: '发布到 Release（true / false）'
+        required: false
+        default: 'true'
+        type: string
+      reuse_toolchain:
+        description: '复用工具链缓存（true / false）'
+        required: false
+        default: 'true'
+        type: string
+      enable_ccache:
+        description: '启用 ccache / sccache（true / false）'
+        required: false
+        default: 'true'
+        type: string
+      use_rust_prebuilt:
+        description: '使用预编译 Rust 工具链（true / false）'
+        required: false
+        default: 'true'
+        type: string
+      source_ref:
+        description: '指定检出的 commit SHA（同步上游后传入同步结果）'
+        required: false
+        default: ''
+        type: string
+
 # =========================================================
 # 机型表（与上面 profile 下拉的 options 一一对应，改机型时两处一起改）
 #
@@ -190,18 +240,24 @@ env:
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
 
-  SOC: ${{ github.event.inputs.soc || 'taurus' }}
+  SOC: ${{ inputs.soc || github.event.inputs.soc || 'taurus' }}
   # 机型：下拉选择优先，profile_custom 填了则覆盖（用于 all 之外的临时机型）
-  PROFILE: ${{ github.event.inputs.profile_custom || github.event.inputs.profile || 'youhua_pt1500_h10_2p5g' }}
-  CONFIG_NAME: ${{ github.event.inputs.config_file || 'auto' }}
+  PROFILE: ${{ inputs.profile || github.event.inputs.profile_custom || github.event.inputs.profile || 'youhua_pt1500_h10_2p5g' }}
+  CONFIG_NAME: ${{ inputs.config_file || github.event.inputs.config_file || 'auto' }}
 
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
-  UPLOAD_RELEASE: ${{ github.event.inputs.upload_release || 'true' }}
+  UPLOAD_RELEASE: ${{ inputs.upload_release || github.event.inputs.upload_release || 'true' }}
   # 复用工具链：true = 工具链没变就吃缓存（默认）；false = 忽略缓存强制重编工具链
-  REUSE_TOOLCHAIN: ${{ github.event.inputs.reuse_toolchain || 'true' }}
-  ENABLE_CCACHE: ${{ github.event.inputs.enable_ccache || 'true' }}
-  USE_RUST_PREBUILT: ${{ github.event.inputs.use_rust_prebuilt || 'true' }}
+  REUSE_TOOLCHAIN: ${{ inputs.reuse_toolchain || github.event.inputs.reuse_toolchain || 'true' }}
+  ENABLE_CCACHE: ${{ inputs.enable_ccache || github.event.inputs.enable_ccache || 'true' }}
+  USE_RUST_PREBUILT: ${{ inputs.use_rust_prebuilt || github.event.inputs.use_rust_prebuilt || 'true' }}
+
+  # 每日双版本构建的变体标识（clean / openclash）；手动或 push 触发时为空
+  VARIANT: ${{ inputs.variant || '' }}
+  VARIANT_SUFFIX: ${{ inputs.variant && format('-{0}', inputs.variant) || '' }}
+  # 同步上游后传入的提交 SHA；为空则按触发事件的默认 ref 检出
+  SOURCE_REF: ${{ inputs.source_ref || '' }}
 
   TZ: Asia/Shanghai
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -221,6 +277,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@main
+      with:
+        ref: ${{ env.SOURCE_REF || github.ref }}
 
     - name: 环境自检
       run: |
@@ -276,7 +334,7 @@ jobs:
 
     - name: Load custom feeds
       env:
-        ADD_OPENCLASH: ${{ github.event.inputs.openclash || 'false' }}
+        ADD_OPENCLASH: ${{ inputs.openclash || github.event.inputs.openclash || 'false' }}
         ADD_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
         ADD_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
         ADD_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
@@ -365,7 +423,7 @@ jobs:
         OPT_RTL9617C_IPTV_V2: ${{ github.event.inputs.rtl9617c_iptv_v2 || 'true' }}
         OPT_RTL9617C_MULTIWAN: ${{ github.event.inputs.rtl9617c_multiwan || 'false' }}
         OPT_RTL9617C_STATUS_TEMP: ${{ github.event.inputs.rtl9617c_status_temp || 'true' }}
-        OPT_OPENCLASH: ${{ github.event.inputs.openclash || 'false' }}
+        OPT_OPENCLASH: ${{ inputs.openclash || github.event.inputs.openclash || 'false' }}
         OPT_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
         OPT_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
         OPT_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
@@ -1156,8 +1214,9 @@ jobs:
       uses: actions/upload-artifact@main
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
       with:
-        name: Taurus_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        name: Taurus_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}${{ env.VARIANT_SUFFIX }}
         path: bin
+        retention-days: 3
 
     - name: Organize files
       id: organize
@@ -1172,14 +1231,15 @@ jobs:
       uses: actions/upload-artifact@main
       if: steps.organize.outputs.status == 'success' && !cancelled()
       with:
-        name: Taurus_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        name: Taurus_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}${{ env.VARIANT_SUFFIX }}
         path: ${{ env.FIRMWARE }}
+        retention-days: 3
 
     - name: Generate release tag
       id: tag
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        echo "release_tag=taurus-$(date +"%Y.%m.%d-%H%M")" >> "$GITHUB_OUTPUT"
+        echo "release_tag=taurus-$(date +"%Y.%m.%d-%H%M")${{ env.VARIANT_SUFFIX }}" >> "$GITHUB_OUTPUT"
         {
           echo "Realtek Taurus ImmortalWrt ${SOC} / ${PROFILE}"
           echo ""
@@ -1187,6 +1247,7 @@ jobs:
           echo "- SoC: \`${SOC}\`"
           echo "- 机型: \`${PROFILE}\`"
           echo "- 构建: $(date +'%Y-%m-%d %H:%M:%S %Z')"
+          echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ inputs.openclash || github.event.inputs.openclash || 'false' }}）"
         } > release.txt
         echo "status=success" >> "$GITHUB_OUTPUT"
 
@@ -1204,25 +1265,23 @@ jobs:
       if: (!cancelled())
       uses: Mattraks/delete-workflow-runs@main
       with:
-        retain_days: 0
+        retain_days: 3
         keep_minimum_runs: 2
 
-    # 原来用 dev-drprasad/delete-older-releases@master，但它的 action.yml
-    # 至今还是 `using: node20` → 每次发版都吃一条 Node 20 弃用警告。
-    # 上游长期没跟进，改成 runner 自带的 gh CLI，行为等价：
-    #   keep_latest: 3  → 只留最新 3 个
-    #   delete_tags: true → --cleanup-tag 连 tag 一起删
-    - name: Remove old Releases
+    # 只保留 3 天以内的 release（连 tag 一起删），并至少保留最新 2 个防止误删当天版本。
+    - name: Remove old Releases (3 days)
       if: env.UPLOAD_RELEASE == 'true' && !cancelled()
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         echo "现有 release："
         gh release list --limit 100
-        # 落文件再 while read：管道会进子 shell；且 `[ -z "$x" ] && continue`
-        # 在 bash -e 下整条返回 1 会直接杀脚本，必须写成 if。
-        gh release list --limit 100 --json tagName,createdAt \
-          --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' > /tmp/old-tags.txt
+        CUTOFF=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+        echo "删除创建时间早于 ${CUTOFF} 的 release"
+        gh release list --limit 100 --json tagName,createdAt > /tmp/releases.json
+        jq -r --arg c "$CUTOFF" \
+          'sort_by(.createdAt) | reverse | .[2:] | map(select(.createdAt < $c)) | .[].tagName' \
+          /tmp/releases.json > /tmp/old-tags.txt
         while IFS= read -r tag; do
           if [ -z "$tag" ]; then
             continue
@@ -1230,6 +1289,26 @@ jobs:
           echo "删除旧 release: $tag"
           gh release delete "$tag" --yes --cleanup-tag || echo "警告：$tag 删除失败，跳过"
         done < /tmp/old-tags.txt
+
+    # 清理超过 3 天的旧 artifact（新建 artifact 已设 retention-days: 3）
+    - name: Remove old Artifacts (3 days)
+      if: (!cancelled())
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        CUTOFF=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+        gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" > /tmp/artifacts.json
+        jq -r --arg c "$CUTOFF" \
+          '.artifacts[] | select(.created_at < $c) | "\(.id)\t\(.name)"' \
+          /tmp/artifacts.json > /tmp/old-artifacts.txt
+        while IFS=$'\t' read -r aid aname; do
+          if [ -z "$aid" ]; then
+            continue
+          fi
+          echo "删除旧 artifact: $aname ($aid)"
+          gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${aid}" \
+            || echo "警告：artifact $aid 删除失败，跳过"
+        done < /tmp/old-artifacts.txt
 
     - name: Prune old Actions caches
       # 仅在编译成功（新缓存已保存完毕）后执行清理，避免失败/取消任务误删现有缓存
