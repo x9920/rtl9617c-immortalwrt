@@ -1,0 +1,210 @@
+#
+# 每日云编译：同步上游 -> 依次编译两个版本 -> 清理 3 天以前的版本
+#
+# 触发时间：北京时间每天 03:00（GitHub cron 用 UTC，0 19 * * * = CST 次日 03:00）
+# 同步策略：git merge --no-ff -X ours <upstream>/master
+#   - 上游新增/修改而本地未改动的文件：自动合入
+#   - 本地自定义文件（相对 merge-base 改过的文件）：冲突与内容一律以本地为准，
+#     并在合并后逐一校验 blob SHA，保证字节级原样保留
+#   - 合并提交带 [skip ci]，不会二次触发 push 编译
+# 双版本：先编基础版（无 OpenClash），再编 OpenClash 版（串行复用缓存，避免缓存 key 撞车）
+# 保留策略：Release / Artifact / Workflow Run 只保留 3 天以内
+#
+
+name: 每日云编译（同步上游 + 双版本）
+
+on:
+  schedule:
+    - cron: '0 19 * * *'   # UTC 19:00 = 北京时间次日 03:00
+  workflow_dispatch:       # 支持在 Actions 页面手动立即执行
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: daily-cloud-build
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+  UPSTREAM_REPO: crysister/rtl9617c-immortalwrt
+  UPSTREAM_BRANCH: master
+  TARGET_BRANCH: master
+  KEEP_DAYS: 3
+
+jobs:
+  # ------------------------------------------------------------------
+  # 1. 同步主仓库代码，保留本地修改，并把同步结果推回本 fork 的 master
+  # ------------------------------------------------------------------
+  sync-upstream:
+    name: 同步上游（保留本地修改）
+    runs-on: ubuntu-24.04
+    outputs:
+      synced_sha: ${{ steps.sync.outputs.synced_sha }}
+      upstream_sha: ${{ steps.sync.outputs.upstream_sha }}
+      changed: ${{ steps.sync.outputs.changed }}
+
+    steps:
+      - name: Checkout fork master
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_BRANCH }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: 合并上游并保留本地修改
+        id: sync
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          echo "=========================================="
+          echo "同步上游: ${UPSTREAM_REPO}:${UPSTREAM_BRANCH} -> ${TARGET_BRANCH}"
+          echo "=========================================="
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch upstream "${UPSTREAM_BRANCH}" --no-tags
+          UPSTREAM_SHA=$(git rev-parse "upstream/${UPSTREAM_BRANCH}")
+          BEFORE=$(git rev-parse HEAD)
+          echo "上游 HEAD : ${UPSTREAM_SHA}"
+          echo "本地 HEAD : ${BEFORE}"
+          echo "upstream_sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+
+          BASE=$(git merge-base HEAD "upstream/${UPSTREAM_BRANCH}")
+          LOCAL_FILES="${RUNNER_TEMP}/local-changed.txt"
+          git diff --name-only "$BASE" "$BEFORE" > "$LOCAL_FILES" || true
+          echo "--- 本地自定义改动文件（共 $(wc -l < "$LOCAL_FILES") 个，全部原样保留）---"
+          cat "$LOCAL_FILES"
+
+          # -X ours：冲突块取 fork 本地版本；--no-ff 保证总是生成合并提交
+          if ! git merge --no-ff -X ours \
+                 -m "chore: sync upstream ${UPSTREAM_REPO} [skip ci]" \
+                 "upstream/${UPSTREAM_BRANCH}"; then
+            echo "::error::上游合并出现无法自动解决的冲突，请手动处理"
+            git status --short
+            exit 1
+          fi
+
+          # 二次保护：逐文件校验本地自定义内容的 blob SHA，如有偏差则恢复本地版本
+          RESTORE_NEEDED=0
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            OLD_BLOB=$(git rev-parse "${BEFORE}:${f}" 2>/dev/null || true)
+            NEW_BLOB=$(git rev-parse "HEAD:${f}" 2>/dev/null || true)
+            if [ -z "$OLD_BLOB" ] || [ "$OLD_BLOB" != "$NEW_BLOB" ]; then
+              echo "::warning::恢复本地自定义文件: $f"
+              mkdir -p "$(dirname "$f")"
+              git show "${BEFORE}:${f}" > "$f"
+              git add -- "$f"
+              RESTORE_NEEDED=1
+            fi
+          done < "$LOCAL_FILES"
+          if [ "$RESTORE_NEEDED" = "1" ]; then
+            git commit -m "chore: keep local customizations [skip ci]"
+          fi
+
+          SYNCED=$(git rev-parse HEAD)
+          echo "同步后 HEAD: ${SYNCED}"
+          if [ "$SYNCED" != "$BEFORE" ]; then
+            # GITHUB_TOKEN 的推送本身不会触发新 workflow，[skip ci] 为双保险
+            git push origin "HEAD:${TARGET_BRANCH}"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "本地已是最新，无需推送"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "synced_sha=${SYNCED}" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------
+  # 2. 版本一：基础版（不带 OpenClash）
+  # ------------------------------------------------------------------
+  build-clean:
+    name: 编译基础版（无 OpenClash）
+    needs: sync-upstream
+    uses: ./.github/workflows/openwrt-builder.yml
+    with:
+      profile: 'youhua_pt1500_h10_2p5g'
+      openclash: 'false'
+      variant: 'clean'
+      upload_release: 'true'
+      reuse_toolchain: 'true'
+      enable_ccache: 'true'
+      use_rust_prebuilt: 'true'
+      source_ref: ${{ needs.sync-upstream.outputs.synced_sha }}
+    secrets: inherit
+
+  # ------------------------------------------------------------------
+  # 3. 版本二：带 OpenClash（串行执行，直接复用基础版的缓存）
+  # ------------------------------------------------------------------
+  build-openclash:
+    name: 编译 OpenClash 版
+    needs: [sync-upstream, build-clean]
+    if: always() && needs.sync-upstream.result == 'success'
+    uses: ./.github/workflows/openwrt-builder.yml
+    with:
+      profile: 'youhua_pt1500_h10_2p5g'
+      openclash: 'true'
+      variant: 'openclash'
+      upload_release: 'true'
+      reuse_toolchain: 'true'
+      enable_ccache: 'true'
+      use_rust_prebuilt: 'true'
+      source_ref: ${{ needs.sync-upstream.outputs.synced_sha }}
+    secrets: inherit
+
+  # ------------------------------------------------------------------
+  # 4. 统一清理超过 3 天的 Release / Artifact / Workflow Run
+  # ------------------------------------------------------------------
+  cleanup-3days:
+    name: 清理超过 3 天的版本
+    needs: [build-clean, build-openclash]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 执行 3 天保留策略
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          CUTOFF=$(date -u -d "${KEEP_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+          echo "=========================================="
+          echo "清理创建时间早于 ${CUTOFF} 的版本"
+          echo "=========================================="
+
+          echo "--- Releases（至少保留最新 2 个）---"
+          gh release list --limit 100 --json tagName,createdAt > "${RUNNER_TEMP}/releases.json"
+          jq -r --arg c "$CUTOFF" \
+            'sort_by(.createdAt) | reverse | .[2:] | map(select(.createdAt < $c)) | .[].tagName' \
+            "${RUNNER_TEMP}/releases.json" > "${RUNNER_TEMP}/old-tags.txt"
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            echo "删除 release: $tag"
+            gh release delete "$tag" --yes --cleanup-tag || echo "警告：$tag 删除失败，跳过"
+          done < "${RUNNER_TEMP}/old-tags.txt"
+
+          echo "--- Artifacts ---"
+          gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" > "${RUNNER_TEMP}/artifacts.json"
+          jq -r --arg c "$CUTOFF" \
+            '.artifacts[] | select(.created_at < $c) | "\(.id)\t\(.name)"' \
+            "${RUNNER_TEMP}/artifacts.json" > "${RUNNER_TEMP}/old-artifacts.txt"
+          while IFS=$'\t' read -r aid aname; do
+            [ -z "$aid" ] && continue
+            echo "删除 artifact: $aname ($aid)"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${aid}" \
+              || echo "警告：artifact $aid 删除失败，跳过"
+          done < "${RUNNER_TEMP}/old-artifacts.txt"
+
+          echo "--- Workflow runs ---"
+          gh api "repos/${{ github.repository }}/actions/runs?per_page=100" > "${RUNNER_TEMP}/runs.json"
+          jq -r --arg c "$CUTOFF" \
+            '.workflow_runs[] | select(.created_at < $c) | .id' \
+            "${RUNNER_TEMP}/runs.json" > "${RUNNER_TEMP}/old-runs.txt"
+          while IFS= read -r rid; do
+            [ -z "$rid" ] && continue
+            echo "删除 workflow run: $rid"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/${rid}" \
+              || echo "警告：run $rid 删除失败，跳过"
+          done < "${RUNNER_TEMP}/old-runs.txt"
+
+          echo "✅ 3 天保留策略执行完毕"
