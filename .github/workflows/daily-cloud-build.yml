@@ -168,18 +168,18 @@ env:
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
 
-  SOC: ${{ github.event.'taurus' }}
+  SOC: ${{ github.event.inputs.soc || 'taurus' }}
   # 机型：下拉选择优先，profile_custom 填了则覆盖（用于 all 之外的临时机型）
-  PROFILE: ${{ github.event.inputs.profile_custom || github.event.'youhua_pt1500_h10_2p5g' }}
-  CONFIG_NAME: ${{ github.event.'auto' }}
+  PROFILE: ${{ github.event.inputs.profile_custom || github.event.inputs.profile || 'youhua_pt1500_h10_2p5g' }}
+  CONFIG_NAME: ${{ github.event.inputs.config_file || 'auto' }}
 
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
-  UPLOAD_RELEASE: ${{ github.event.'true' }}
+  UPLOAD_RELEASE: ${{ github.event.inputs.upload_release || 'true' }}
   # 复用工具链：true = 工具链没变就吃缓存（默认）；false = 忽略缓存强制重编工具链
-  REUSE_TOOLCHAIN: ${{ github.event.'true' }}
-  ENABLE_CCACHE: ${{ github.event.'true' }}
-  USE_RUST_PREBUILT: ${{ github.event.'true' }}
+  REUSE_TOOLCHAIN: ${{ github.event.inputs.reuse_toolchain || 'true' }}
+  ENABLE_CCACHE: ${{ github.event.inputs.enable_ccache || 'true' }}
+  USE_RUST_PREBUILT: ${{ github.event.inputs.use_rust_prebuilt || 'true' }}
 
   # 上游同步目标
   UPSTREAM_REPO: crysister/rtl9617c-immortalwrt
