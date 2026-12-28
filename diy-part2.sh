@@ -58,13 +58,12 @@ fi
 
 # ---------------------------------------------------------
 # 3. 对 rtl9617c-packages feed 子模块应用定制补丁
-#    a) GPON：内核主树已自带 pon/itu/gpon.c 与 pon_serdes_gpon.bin，
-#       但 PT1500-H10 默认模式与 LuCI 白名单只放行 epon-d10g / xgpon；
-#       补丁将首启默认 mode 切到 gpon，并为 PT1500/PT1570 开放 gpon。
-#    b) 去 v2：将「智能硬件流控 v2」更名为「智能硬件流控」、
+#    去 v2：将「智能硬件流控 v2」更名为「智能硬件流控」、
 #       「IPTV v2 融合 / IPTV-v2 融合」更名为「IPTV」，同步中英文
 #       文案、LuCI 菜单路径（admin/network/rtl9617c_qos、
 #       admin/onu/iptv）与内部跳转链接。
+#    另修复 PON 包旧轻量 IPTV 菜单与去 v2 后 admin/onu/iptv 的 key 冲突。
+#    注：PT1500-H10 板载 10G 非对称激光头，硬件无 GPON 模式，不再打 GPON 补丁。
 #    幂等：重复执行安全；任一补丁无法应用则显式报错，避免编出错误固件。
 # ---------------------------------------------------------
 FEED_PATCH_DIR="$GITHUB_WORKSPACE/patches"
@@ -84,8 +83,6 @@ apply_feed_patch() {
     exit 1
   fi
 }
-apply_feed_patch rtl9617c-pon-control rtl9617c-pon-control-gpon.patch
-apply_feed_patch luci-app-rtl9617c-pon luci-app-rtl9617c-pon-gpon.patch
 # 修复 PON 包旧轻量 IPTV 菜单与去 v2 后 admin/onu/iptv 的 key 冲突
 apply_feed_patch luci-app-rtl9617c-pon luci-app-rtl9617c-pon-fix-iptv-menu.patch
 apply_feed_patch luci-app-rtl9617c-qos-v2 luci-app-rtl9617c-qos-v2-drop-v2.patch
