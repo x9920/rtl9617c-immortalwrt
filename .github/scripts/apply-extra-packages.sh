@@ -136,6 +136,12 @@ if [ "${OPT_PASSWALL2:-false}" = "true" ]; then
   # 与基础配置中的 dnsmasq 互斥；显式勾选以放行 required-packages.txt 的 !dnsmasq-full
   enable_pkg dnsmasq-full
   disable_pkg dnsmasq
+  # 本树 include/rust-package.mk 强制 cargo --offline（要求包自带 vendor tarball），
+  # 而 passwall-packages 的 shadowsocks-rust 仍用普通 GitHub 源码包，会报
+  # "no matching package named aes found"；关闭其可选的 ss-rust 核心
+  # （Xray / SingBox / ShadowsocksR-libev 等核心不受影响）
+  disable_pkg luci-app-passwall2_INCLUDE_Shadowsocks_Rust_Client
+  disable_pkg luci-app-passwall2_INCLUDE_Shadowsocks_Rust_Server
 fi
 
 if [ "${OPT_MOSDNS:-false}" = "true" ]; then
