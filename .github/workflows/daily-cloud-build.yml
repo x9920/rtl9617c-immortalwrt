@@ -1,5 +1,5 @@
 #
-# 每日云编译（同步上游 + 双版本 + 3 天保留）—— 本仓库唯一工作流
+# 每日云编译（同步上游 + 三版本 + 3 天保留）—— 本仓库唯一工作流
 #
 # 触发时间：北京时间每天 03:00（GitHub cron 为 UTC，0 19 * * * = CST 次日 03:00）
 # 同步策略：git merge --no-ff -X ours <upstream>/master
@@ -9,7 +9,9 @@
 #   - 合并提交带 [skip ci]，不会二次触发 push 编译
 # 三版本：串行编「基础版」「OpenClash 版」「PassWall2 版」，Release 标签分别带
 #   -clean / -openclash / -passwall2 后缀；串行使三版共享工具链、ccache、dl 缓存
-# 保留策略：Release / Artifact / Workflow Run 只保留 3 天以内
+# 可见性：clean 为公开 Release；openclash / passwall2 为草稿 Release（draft: true），
+#   不对外公开，仅仓库所有者登录后可见/可下载
+# 保留策略：Release（含草稿）/ Artifact / Workflow Run 只保留 3 天以内
 #
 
 name: 每日云编译（同步上游 + 三版本）
