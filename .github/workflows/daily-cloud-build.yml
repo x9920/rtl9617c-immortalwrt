@@ -7,12 +7,12 @@
 #   - 本地自定义文件（相对 merge-base 改过的文件）：冲突与内容一律以本地为准，
 #     并在合并后逐一校验 blob SHA，保证字节级原样保留；本地主动删除的文件保持删除
 #   - 合并提交带 [skip ci]，不会二次触发 push 编译
-# 双版本：串行编「基础版（无 OpenClash）」与「OpenClash 版」，Release 标签分别带
-#   -clean / -openclash 后缀；串行使两版共享工具链、ccache、dl 缓存
+# 三版本：串行编「基础版」「OpenClash 版」「PassWall2 版」，Release 标签分别带
+#   -clean / -openclash / -passwall2 后缀；串行使三版共享工具链、ccache、dl 缓存
 # 保留策略：Release / Artifact / Workflow Run 只保留 3 天以内
 #
 
-name: 每日云编译（同步上游 + 双版本）
+name: 每日云编译（同步上游 + 三版本）
 
 on:
   schedule:
@@ -78,11 +78,6 @@ on:
         description: '使用 ImmortalWrt 预编译 Rust 工具链（避免每次源码编译 LLVM 耗时 ~114 分钟）'
         required: false
         default: true
-        type: boolean
-      passwall2:
-        description: '可选插件：PassWall 2（拉取 openwrt-passwall2 + passwall-packages）'
-        required: false
-        default: false
         type: boolean
       mosdns:
         description: '可选插件：MosDNS（拉取 luci-app-mosdns + geo2txt）'
@@ -308,7 +303,7 @@ jobs:
 
 
   # ------------------------------------------------------------------
-  # 2. 双版本串行编译（max-parallel: 1，保证工具链 / ccache / dl 缓存互相复用）
+  # 2. 三版本串行编译（max-parallel: 1，保证工具链 / ccache / dl 缓存互相复用）
   # ------------------------------------------------------------------
   build:
     needs: sync-upstream
@@ -319,8 +314,13 @@ jobs:
         include:
           - variant: clean
             openclash: 'false'
+            passwall2: 'false'
           - variant: openclash
             openclash: 'true'
+            passwall2: 'false'
+          - variant: passwall2
+            openclash: 'false'
+            passwall2: 'true'
     env:
       VARIANT: ${{ matrix.variant }}
       VARIANT_SUFFIX: -${{ matrix.variant }}
@@ -343,7 +343,7 @@ jobs:
         echo "Branch    : ${REPO_BRANCH}"
         echo "SoC       : ${SOC}"
         echo "Profile   : ${PROFILE}"
-        echo "Variant   : ${{ matrix.variant }} (OpenClash=${{ matrix.openclash }})"
+        echo "Variant   : ${{ matrix.variant }} (OpenClash=${{ matrix.openclash }}, PassWall2=${{ matrix.passwall2 }})"
         echo "Config    : ${CONFIG_NAME}"
         echo "Runner    : $(lsb_release -ds 2>/dev/null || echo unknown)"
         echo "=========================================="
@@ -391,7 +391,7 @@ jobs:
       env:
         ADD_OPENCLASH: ${{ matrix.openclash }}
         ADD_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
-        ADD_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
+        ADD_PASSWALL2: ${{ matrix.passwall2 }}
         ADD_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         ADD_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         ADD_FTTR: ${{ github.event.inputs.rtl9617c_fttr || 'true' }}
@@ -480,7 +480,7 @@ jobs:
         OPT_RTL9617C_STATUS_TEMP: ${{ github.event.inputs.rtl9617c_status_temp || 'true' }}
         OPT_OPENCLASH: ${{ matrix.openclash }}
         OPT_MIHOMO: ${{ github.event.inputs.mihomo || 'false' }}
-        OPT_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
+        OPT_PASSWALL2: ${{ matrix.passwall2 }}
         OPT_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         OPT_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         OPT_WIREGUARD: ${{ github.event.inputs.wireguard || 'false' }}
@@ -1302,7 +1302,7 @@ jobs:
           echo "- SoC: \`${SOC}\`"
           echo "- 机型: \`${PROFILE}\`"
           echo "- 构建: $(date +'%Y-%m-%d %H:%M:%S %Z')"
-          echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ matrix.openclash }}）"
+          echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ matrix.openclash }}, PassWall2: ${{ matrix.passwall2 }}）"
         } > release.txt
         echo "status=success" >> "$GITHUB_OUTPUT"
 
