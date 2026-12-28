@@ -12,6 +12,10 @@
 #       true | false（PON/PE/QoS-v2/IPTV/状态挂件默认 true，QoS-v1/MultiWAN 默认 false）
 #   OPT_OPENCLASH / OPT_PASSWALL2 / OPT_MOSDNS / OPT_LUCKY / OPT_WIREGUARD / OPT_MIHOMO
 #       true | false（默认 false）
+#   OPT_XXMESH / OPT_DDNS_GO
+#       true | false（默认 false，由 matrix 控制）
+#   OPT_FRP
+#       true | false（默认 true；false 时移除 configs/taurus.config 集成的 frpc 套件）
 #   EXTRA_PACKAGES
 #       空格 / 逗号分隔的额外 package 名
 #   OPTIONAL_PACKAGES_FILE
@@ -163,9 +167,24 @@ fi
 
 # xxmesh / ZMesh：luci-app-zmesh 依赖 zmeshd + zmesh-ctl + zmeshd-ir（+ ip-bridge），
 # 由包依赖自动拉入；zmeshd-ir 默认 CONFIG_ZMESH_BUILD_FULL=y，8 个协议模块全编入
-if [ "${OPT_XXMESH:-true}" = "true" ]; then
+if [ "${OPT_XXMESH:-false}" = "true" ]; then
   echo "--- 插件: xxmesh / ZMesh (Mesh 控制端 + 802.11k/v/r 漫游) ---"
   enable_pkg luci-app-zmesh
+fi
+
+# DDNS-Go：ImmortalWrt feeds 自带（packages/net/ddns-go + luci/applications/luci-app-ddns-go）
+if [ "${OPT_DDNS_GO:-false}" = "true" ]; then
+  echo "--- 插件: DDNS-Go ---"
+  enable_pkg ddns-go
+  enable_pkg luci-app-ddns-go
+fi
+
+# 纯净版去掉 configs/taurus.config 默认集成的 frpc 三件套
+if [ "${OPT_FRP:-true}" = "false" ]; then
+  echo "--- 移除: FRP 客户端（纯净版） ---"
+  disable_pkg frpc
+  disable_pkg luci-app-frpc
+  disable_pkg luci-i18n-frpc-zh-cn
 fi
 
 if [ -n "${EXTRA_PACKAGES:-}" ]; then
