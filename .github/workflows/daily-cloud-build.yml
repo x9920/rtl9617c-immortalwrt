@@ -421,6 +421,7 @@ jobs:
         ADD_FTTR: ${{ github.event.inputs.rtl9617c_fttr || 'true' }}
         ADD_FXS: ${{ github.event.inputs.rtl9617c_fxs || 'true' }}
         ADD_XXMESH: ${{ matrix.zmesh }}
+        ADD_MAOFAN: 'true'
       run: |
         [ -n "$FEEDS_CONF" ] && [ -e "$FEEDS_CONF" ] && mv "$FEEDS_CONF" openwrt/feeds.conf.default
         chmod +x "$DIY_P1_SH"
@@ -512,6 +513,7 @@ jobs:
         OPT_XXMESH: ${{ matrix.zmesh }}
         OPT_FRP: ${{ matrix.frp }}
         OPT_DDNS_GO: ${{ matrix.ddns_go }}
+        OPT_MAOFAN: 'true'
         EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages || '' }}
         OPTIONAL_PACKAGES_FILE: ${{ runner.temp }}/optional-packages.txt
       run: |

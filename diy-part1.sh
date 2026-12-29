@@ -281,6 +281,7 @@ ADD_MIHOMO="${ADD_MIHOMO:-false}"         # Mihomo (Nikki + mihomo-meta) 透明�
 ADD_MOSDNS="${ADD_MOSDNS:-false}"         # luci-app-mosdns
 ADD_LUCKY="${ADD_LUCKY:-false}"           # luci-app-lucky（DDNS + 反向代理）
 ADD_XXMESH="${ADD_XXMESH:-true}"          # xxmesh / ZMesh（Mesh 控制端 + 802.11k/v/r 漫游 + LuCI）
+ADD_MAOFAN="${ADD_MAOFAN:-true}"          # MaoFan 主题（fork 含 RTL9617C 光路与硬件流量统计修复）
 
 USES_IMMORTAL_LUCI=false
 if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
@@ -408,6 +409,16 @@ if [ "$ADD_XXMESH" = "true" ]; then
     exit 1
   fi
   echo "✅ 已就绪: xxmesh（zmesh + luci-app-zmesh）"
+fi
+
+# ---------------------------------------------------------
+# MaoFan 主题（x9920 fork：修复 RTL9617C 光路状态 + POL2/FE 硬件流量统计）
+# ---------------------------------------------------------
+if [ "$ADD_MAOFAN" = "true" ]; then
+  if ! grep -q '^src-git maofan ' feeds.conf.default; then
+    echo "src-git maofan https://github.com/x9920/luci-theme-maofan.git;main" >> feeds.conf.default
+    echo "✅ 已追加 maofan feed: x9920/luci-theme-maofan（RTL9617C 修复版）"
+  fi
 fi
 
 # ---------------------------------------------------------
