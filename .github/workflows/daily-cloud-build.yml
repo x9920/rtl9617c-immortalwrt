@@ -13,16 +13,29 @@
 #   - openclash / passwall2 / nikki：除代理核心外其他插件一致
 #     （xxmesh/ZMesh + DDNS-Go + frpc），均为草稿 Release，不公开下载
 # 可见性：openclash / passwall2 / nikki 为草稿 Release（draft: true），仅所有者登录后可见/可下载
+# 构建策略：定时（每天 03:00）只编 clean + nikki；openclash / passwall2 仅手动触发编译
 # 保留策略：Release（含草稿）/ Artifact / Workflow Run 只保留 3 天以内
 #
 
-name: 每日云编译（同步上游 + 四版本）
+name: 每日云编译（定时 clean+nikki / 手动可选四版本）
 
 on:
   schedule:
     - cron: '0 19 * * *'   # UTC 19:00 = 北京时间次日 03:00
   workflow_dispatch:
     inputs:
+      variants:
+        description: '手动编译选择版本（定时任务固定只编 clean + nikki）'
+        required: true
+        default: 'daily'
+        type: choice
+        options:
+          - daily
+          - clean
+          - nikki
+          - openclash
+          - passwall2
+          - all
       soc:
         description: 'SoC 平台'
         required: true
@@ -306,6 +319,12 @@ jobs:
   # ------------------------------------------------------------------
   build:
     needs: sync-upstream
+    # 定时只跑 clean + nikki；手动可选 daily / 单版本 / all（openclash、passwall2 仅手动）
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event.inputs.variants == 'all' ||
+      github.event.inputs.variants == matrix.variant ||
+      (github.event.inputs.variants == 'daily' && (matrix.variant == 'clean' || matrix.variant == 'nikki'))
     strategy:
       fail-fast: false
       max-parallel: 1
