@@ -319,54 +319,24 @@ jobs:
   # ------------------------------------------------------------------
   build:
     needs: sync-upstream
-    # 定时只跑 clean + nikki；手动可选 daily / 单版本 / all（openclash、passwall2 仅手动）
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event.inputs.variants == 'all' ||
-      github.event.inputs.variants == matrix.variant ||
-      (github.event.inputs.variants == 'daily' && (matrix.variant == 'clean' || matrix.variant == 'nikki'))
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        include:
-          - variant: clean
-            openclash: 'false'
-            passwall2: 'false'
-            mihomo: 'false'
-            zmesh: 'false'
-            frp: 'false'
-            ddns_go: 'false'
-            # 公开 Release，任何人可见下载
-            draft: 'false'
-          - variant: openclash
-            openclash: 'true'
-            passwall2: 'false'
-            mihomo: 'false'
-            zmesh: 'true'
-            frp: 'true'
-            ddns_go: 'true'
-            # 草稿 Release：仅仓库写入权限者（本人登录）可见/可下载
-            draft: 'true'
-          - variant: passwall2
-            openclash: 'false'
-            passwall2: 'true'
-            mihomo: 'false'
-            zmesh: 'true'
-            frp: 'true'
-            ddns_go: 'true'
-            draft: 'true'
-          - variant: nikki
-            openclash: 'false'
-            passwall2: 'false'
-            mihomo: 'true'
-            zmesh: 'true'
-            frp: 'true'
-            ddns_go: 'true'
-            draft: 'true'
+        # 定时（每天 03:00）与手动默认 daily：仅 clean + nikki
+        # 手动可选单个版本（含 openclash / passwall2）或 all
+        variant: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.variants == 'daily') && '["clean","nikki"]' || github.event.inputs.variants == 'all' && '["clean","openclash","passwall2","nikki"]' || format('["{0}"]', github.event.inputs.variants)) }}
     env:
       VARIANT: ${{ matrix.variant }}
       VARIANT_SUFFIX: -${{ matrix.variant }}
+      OPENCLASH: ${{ matrix.variant == 'openclash' && 'true' || 'false' }}
+      PASSWALL2: ${{ matrix.variant == 'passwall2' && 'true' || 'false' }}
+      MIHOMO: ${{ matrix.variant == 'nikki' && 'true' || 'false' }}
+      # 只有 clean 是公开纯净版；其余三个变体插件集一致且均为草稿不公开
+      ZMESH: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
+      FRP: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
+      DDNS_GO: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
+      DRAFT: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
     # ponwrt 走 ImmortalWrt 主线（内核 6.18），用 24.04 而非模板默认的 22.04：
     # 22.04 的 gcc-11 / python3.10 编 6.18 内核与新版 host 工具时会踩坑
     runs-on: ubuntu-24.04
@@ -386,7 +356,7 @@ jobs:
         echo "Branch    : ${REPO_BRANCH}"
         echo "SoC       : ${SOC}"
         echo "Profile   : ${PROFILE}"
-        echo "Variant   : ${{ matrix.variant }} (OpenClash=${{ matrix.openclash }}, PassWall2=${{ matrix.passwall2 }}, Nikki=${{ matrix.mihomo }}, ZMesh=${{ matrix.zmesh }}, FRP=${{ matrix.frp }}, DDNS-Go=${{ matrix.ddns_go }})"
+        echo "Variant   : ${{ matrix.variant }} (OpenClash=${{ env.OPENCLASH }}, PassWall2=${{ env.PASSWALL2 }}, Nikki=${{ env.MIHOMO }}, ZMesh=${{ env.ZMESH }}, FRP=${{ env.FRP }}, DDNS-Go=${{ env.DDNS_GO }})"
         echo "Config    : ${CONFIG_NAME}"
         echo "Runner    : $(lsb_release -ds 2>/dev/null || echo unknown)"
         echo "=========================================="
@@ -432,14 +402,14 @@ jobs:
 
     - name: Load custom feeds
       env:
-        ADD_OPENCLASH: ${{ matrix.openclash }}
-        ADD_MIHOMO: ${{ matrix.mihomo }}
-        ADD_PASSWALL2: ${{ matrix.passwall2 }}
+        ADD_OPENCLASH: ${{ env.OPENCLASH }}
+        ADD_MIHOMO: ${{ env.MIHOMO }}
+        ADD_PASSWALL2: ${{ env.PASSWALL2 }}
         ADD_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         ADD_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         ADD_FTTR: ${{ github.event.inputs.rtl9617c_fttr || 'true' }}
         ADD_FXS: ${{ github.event.inputs.rtl9617c_fxs || 'true' }}
-        ADD_XXMESH: ${{ matrix.zmesh }}
+        ADD_XXMESH: ${{ env.ZMESH }}
         ADD_MAOFAN: 'true'
       run: |
         [ -n "$FEEDS_CONF" ] && [ -e "$FEEDS_CONF" ] && mv "$FEEDS_CONF" openwrt/feeds.conf.default
@@ -523,15 +493,15 @@ jobs:
         OPT_RTL9617C_IPTV_V2: ${{ github.event.inputs.rtl9617c_iptv_v2 || 'true' }}
         OPT_RTL9617C_MULTIWAN: ${{ github.event.inputs.rtl9617c_multiwan || 'false' }}
         OPT_RTL9617C_STATUS_TEMP: ${{ github.event.inputs.rtl9617c_status_temp || 'true' }}
-        OPT_OPENCLASH: ${{ matrix.openclash }}
-        OPT_MIHOMO: ${{ matrix.mihomo }}
-        OPT_PASSWALL2: ${{ matrix.passwall2 }}
+        OPT_OPENCLASH: ${{ env.OPENCLASH }}
+        OPT_MIHOMO: ${{ env.MIHOMO }}
+        OPT_PASSWALL2: ${{ env.PASSWALL2 }}
         OPT_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
         OPT_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         OPT_WIREGUARD: ${{ github.event.inputs.wireguard || 'false' }}
-        OPT_XXMESH: ${{ matrix.zmesh }}
-        OPT_FRP: ${{ matrix.frp }}
-        OPT_DDNS_GO: ${{ matrix.ddns_go }}
+        OPT_XXMESH: ${{ env.ZMESH }}
+        OPT_FRP: ${{ env.FRP }}
+        OPT_DDNS_GO: ${{ env.DDNS_GO }}
         OPT_MAOFAN: 'true'
         EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages || '' }}
         OPTIONAL_PACKAGES_FILE: ${{ runner.temp }}/optional-packages.txt
@@ -1356,8 +1326,8 @@ jobs:
           echo "- SoC: \`${SOC}\`"
           echo "- 机型: \`${PROFILE}\`"
           echo "- 构建: $(date +'%Y-%m-%d %H:%M:%S %Z')"
-          echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ matrix.openclash }}, PassWall2: ${{ matrix.passwall2 }}, Nikki: ${{ matrix.mihomo }}, ZMesh: ${{ matrix.zmesh }}, DDNS-Go: ${{ matrix.ddns_go }}, FRP: ${{ matrix.frp }}）"
-          if [ "${{ matrix.draft }}" = "true" ]; then
+          echo "- 版本: ${{ env.VARIANT || 'default' }}（OpenClash: ${{ env.OPENCLASH }}, PassWall2: ${{ env.PASSWALL2 }}, Nikki: ${{ env.MIHOMO }}, ZMesh: ${{ env.ZMESH }}, DDNS-Go: ${{ env.DDNS_GO }}, FRP: ${{ env.FRP }}）"
+          if [ "${{ env.DRAFT }}" = "true" ]; then
             echo "- 可见性: 私有草稿（不公开，仅仓库所有者登录后可见/可下载）"
           fi
         } > release.txt
@@ -1372,7 +1342,7 @@ jobs:
         tag_name: ${{ steps.tag.outputs.release_tag }}
         body_path: release.txt
         # clean 公开；openclash / passwall2 / nikki 为草稿，不对外公开下载
-        draft: ${{ matrix.draft }}
+        draft: ${{ env.DRAFT }}
         files: ${{ env.FIRMWARE }}/*
 
     - name: Delete workflow runs
