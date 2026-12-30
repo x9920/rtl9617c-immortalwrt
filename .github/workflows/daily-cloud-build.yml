@@ -337,6 +337,8 @@ jobs:
       FRP: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
       DDNS_GO: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
       DRAFT: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
+      # 仅 Nikki 版集成 MaoFan 主题（含 RTL9617C 硬件加速精确统计）
+      MAOFAN: ${{ matrix.variant == 'nikki' && 'true' || 'false' }}
     # ponwrt 走 ImmortalWrt 主线（内核 6.18），用 24.04 而非模板默认的 22.04：
     # 22.04 的 gcc-11 / python3.10 编 6.18 内核与新版 host 工具时会踩坑
     runs-on: ubuntu-24.04
@@ -410,7 +412,7 @@ jobs:
         ADD_FTTR: ${{ github.event.inputs.rtl9617c_fttr || 'true' }}
         ADD_FXS: ${{ github.event.inputs.rtl9617c_fxs || 'true' }}
         ADD_XXMESH: ${{ env.ZMESH }}
-        ADD_MAOFAN: 'true'
+        ADD_MAOFAN: ${{ env.MAOFAN }}
       run: |
         [ -n "$FEEDS_CONF" ] && [ -e "$FEEDS_CONF" ] && mv "$FEEDS_CONF" openwrt/feeds.conf.default
         chmod +x "$DIY_P1_SH"
@@ -502,7 +504,7 @@ jobs:
         OPT_XXMESH: ${{ env.ZMESH }}
         OPT_FRP: ${{ env.FRP }}
         OPT_DDNS_GO: ${{ env.DDNS_GO }}
-        OPT_MAOFAN: 'true'
+        OPT_MAOFAN: ${{ env.MAOFAN }}
         EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages || '' }}
         OPTIONAL_PACKAGES_FILE: ${{ runner.temp }}/optional-packages.txt
       run: |
