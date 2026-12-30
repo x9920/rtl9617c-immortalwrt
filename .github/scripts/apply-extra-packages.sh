@@ -17,7 +17,7 @@
 #   OPT_FRP
 #       true | false（默认 true；false 时移除 configs/taurus.config 集成的 frpc 套件）
 #   OPT_MAOFAN
-#       true | false（默认 true；集成 x9920 fork 的 MaoFan 主题 + 仪表盘）
+#       true | false（默认 false；主题不集成到 ROM，改为 SSH 一行安装）
 #   EXTRA_PACKAGES
 #       空格 / 逗号分隔的额外 package 名
 #   OPTIONAL_PACKAGES_FILE
@@ -189,8 +189,8 @@ if [ "${OPT_FRP:-true}" = "false" ]; then
   disable_pkg luci-i18n-frpc-zh-cn
 fi
 
-# MaoFan 主题 + 仪表盘（x9920 fork 含 RTL9617C PON/硬件流量统计修复）
-if [ "${OPT_MAOFAN:-true}" = "true" ]; then
+# MaoFan 主题 + 仪表盘（默认不集成；单独安装）
+if [ "${OPT_MAOFAN:-false}" = "true" ]; then
   echo "--- 主题: MaoFan（RTL9617C 修复版） ---"
   enable_pkg luci-theme-maofan
   enable_pkg luci-app-maofan

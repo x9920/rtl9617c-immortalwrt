@@ -337,8 +337,8 @@ jobs:
       FRP: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
       DDNS_GO: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
       DRAFT: ${{ matrix.variant != 'clean' && 'true' || 'false' }}
-      # 仅 Nikki 版集成 MaoFan 主题（含 RTL9617C 硬件加速精确统计）
-      MAOFAN: ${{ matrix.variant == 'nikki' && 'true' || 'false' }}
+      # ROM 不再集成 MaoFan 主题（与上游一致；主题单独发布，SSH 一行安装）
+      MAOFAN: 'false'
     # ponwrt 走 ImmortalWrt 主线（内核 6.18），用 24.04 而非模板默认的 22.04：
     # 22.04 的 gcc-11 / python3.10 编 6.18 内核与新版 host 工具时会踩坑
     runs-on: ubuntu-24.04
