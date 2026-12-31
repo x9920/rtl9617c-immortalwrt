@@ -1,0 +1,240 @@
+diff --git a/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js b/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
+index 45c0af5..adb6172 100644
+--- a/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
++++ b/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
+@@ -601,6 +601,26 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+ 	var paused = false;
+ 	var inFlight = false;
+ 	var prevState = opts.initialData || null;
++	var onVisChange = null;
++	var pollFn = null;
++
++	function isLiveDetached() {
++		return !!liveMount && liveMount.isConnected === false;
++	}
++
++	function teardownLive() {
++		if (pollFn) {
++			/* Only remove our own callback: Poll.stop() would clear the global
++			   timer and leave the next page's poll.add() inactive. */
++			if (typeof poll.remove === 'function')
++				poll.remove(pollFn);
++			pollFn = null;
++		}
++		if (onVisChange && typeof document !== 'undefined') {
++			document.removeEventListener('visibilitychange', onVisChange);
++			onVisChange = null;
++		}
++	}
+ 
+ 	var initSoc = opts.initialSoc || (opts.initialData && opts.initialData.soc);
+ 	if (initSoc)
+@@ -631,6 +651,10 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+ 	}
+ 
+ 	function refresh(force) {
++		if (isLiveDetached()) {
++			teardownLive();
++			return Promise.resolve();
++		}
+ 		if (inFlight)
+ 			return Promise.resolve();
+ 		if (!force && (paused || (typeof document !== 'undefined' && document.hidden)))
+@@ -638,6 +662,10 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+ 		inFlight = true;
+ 		return fetcher().then(function(next) {
+ 			inFlight = false;
++			if (isLiveDetached()) {
++				teardownLive();
++				return;
++			}
+ 			if (next && next.soc)
+ 				syncSocHeader(next.soc);
+ 			var t = new Date();
+@@ -646,6 +674,10 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+ 			prevState = next;
+ 		}).catch(function(err) {
+ 			inFlight = false;
++			if (isLiveDetached()) {
++				teardownLive();
++				return;
++			}
+ 			updatedEl.textContent = _('Read failed: %s').format(err && err.message ? err.message : err);
+ 		});
+ 	}
+@@ -655,9 +687,9 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+ 	}
+ 
+ 	if (typeof document !== 'undefined' && document.addEventListener) {
+-		var onVisChange = function() {
+-			if (!liveMount.isConnected) {
+-				document.removeEventListener('visibilitychange', onVisChange);
++		onVisChange = function() {
++			if (isLiveDetached()) {
++				teardownLive();
+ 				return;
+ 			}
+ 			if (!document.hidden && !paused)
+@@ -696,7 +728,14 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+ 
+ 	var extraBtns = (opts.extraControls || []).map(function(fn) { return fn(manualRefresh); });
+ 
+-	poll.add(function() { return refresh(false); }, interval);
++	pollFn = function() {
++		if (isLiveDetached()) {
++			teardownLive();
++			return Promise.resolve();
++		}
++		return refresh(false);
++	};
++	poll.add(pollFn, interval);
+ 	if (opts.skipInitialFetch) {
+ 		var t0 = new Date();
+ 		updatedEl.textContent = _('Updated at %s').format(t0.toTimeString().slice(0, 8));
+diff --git a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
+index 5f48db7..9e80533 100644
+--- a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
++++ b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
+@@ -242,6 +242,7 @@ return view.extend({
+ 			eventsTotal: (initStatus && initStatus.ring_summary && initStatus.ring_summary.total_in_ring) || 0,
+ 			eventsRingCount: (initStatus && initStatus.ring_summary && initStatus.ring_summary.total_in_ring) || 0,
+ 			eventsLoading: false,
++			eventsLastFetch: 0,
+ 			logViewMode: 'by_device',
+ 			logSort: 'recent',
+ 			drillViewMode: 'timeline',
+@@ -456,6 +457,9 @@ return view.extend({
+ 		var eventsReqSeq = 0;
+ 
+ 		function fetchEvents() {
++			if (liveMount && liveMount.isConnected === false)
++				return Promise.resolve();
++			state.eventsLastFetch = Date.now();
+ 			var reqSeq = ++eventsReqSeq;
+ 			state.eventsLoading = true;
+ 			var lim = state.tab === 'visual' ? 12 : state.pageLimit;
+@@ -3021,7 +3025,9 @@ return view.extend({
+ 			renderFilterBar();
+ 			if (state.tab === 'visual' || state.tab === 'ranking' || state.tab === 'devices')
+ 				renderTabBody();
+-			if (state.tab === 'visual' && hasActiveFilters() && !state.eventsLoading)
++			if (state.tab === 'visual' && hasActiveFilters() && !state.eventsLoading &&
++				liveMount.isConnected !== false &&
++				(Date.now() - (state.eventsLastFetch || 0)) >= 15000)
+ 				fetchEvents();
+ 			if (!state.cfgDirty)
+ 				renderConfigCard();
+diff --git a/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2 b/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2
+index 0f4f605..3d2677a 100644
+--- a/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2
++++ b/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2
+@@ -22,6 +22,7 @@ let _audit_plan_cache = { key: '', data: null };
+ let _applimit_plan_cache = { key: '', data: null };
+ let _audit_agg_cache = { key: '', hp_sig: '', alias_sig: '', top_seq: 0, ts: 0, data: null };
+ let _audit_evgrp_cache = { key: '', ts: 0, device_groups: null };
++let _audit_events_cache = { key: '', ts: 0, data: null };
+ let _nft_slow_cache = { ts: 0, dpi_gate: false, app_sets: {}, app_ip_total: 0, dom_sig: '' };
+ let _eee_cache = {};
+ let _crypto_static_cache = { ts: 0, algos: [], clk_mhz: null, rtk_passed: 0, rtk_total: 0 };
+@@ -2450,7 +2451,51 @@ const methods = {
+ 			let now_s = time();
+ 			let since_ts = ts_from > 0 ? ts_from : (win > 0 ? (now_s - win) : 0);
+ 			let proc_events = read_audit_ring_cached(4096);
+-			let all = (ram_cap > 4096 || auditnas.list_spool_segments(auditnas.SPOOL_DIR).total_events > 0)
++			let sp = auditnas.list_spool_segments(auditnas.SPOOL_DIR);
++			let last_seg = length(sp.segments) > 0 ? sp.segments[length(sp.segments) - 1] : null;
++			let filter_key = `${trim('' + (req.args.q ?? ''))}|${trim('' + (req.args.device ?? ''))}|${req.args.grp ?? 0}|${trim('' + (req.args.source ?? ''))}|${win}|${lim}|${off}|${ts_from}|${ts_to}`;
++			let ring_top = length(proc_events) > 0 ? (proc_events[0].seq || 0) : 0;
++			let cache_key = `${filter_key}|${ring_top}:${length(proc_events)}|${sp.total_events}:${length(sp.segments)}:${sp.active_bytes}:${last_seg ? last_seg.path + ':' + last_seg.bytes : ''}`;
++			if (_audit_events_cache.key == cache_key && (now_s - _audit_events_cache.ts) < 5)
++				return _audit_events_cache.data;
++
++			let has_filter = trim('' + (req.args.q ?? '')) != '' || trim('' + (req.args.device ?? '')) != '' ||
++				((+req.args.grp || 0) > 0) || trim('' + (req.args.source ?? '')) != '' ||
++				win > 0 || ts_from > 0 || ts_to > 0;
++
++			if (!has_filter) {
++				/* Fast path: no filters. Only read the requested page from the newest
++				   events (kernel ring first, then RAM spool) instead of merging the
++				   entire RAM buffer (which can hold hundreds of thousands of events). */
++				let ring_len = length(proc_events);
++				let sp_last_seq = sp.active_last_seq > 0 ? sp.active_last_seq : (last_seg ? last_seg.last_seq : 0);
++				let newer_in_ring = 0;
++				if (sp.total_events > 0 && sp_last_seq > 0) {
++					for (let e in proc_events) {
++						if ((e.seq || 0) > sp_last_seq) newer_in_ring++;
++						else break;
++					}
++				}
++				let total = sp.total_events > 0 ? (sp.total_events + newer_in_ring) : ring_len;
++				let need = off + lim;
++				let all = need > 0
++					? auditnas.read_extended_audit_events(proc_events, auditnas.SPOOL_DIR, need, {})
++					: [];
++				let page = off < length(all) ? slice(all, off, off + lim) : [];
++				let out = {
++					ok: true,
++					ring_count: total,
++					total: total,
++					offset: off,
++					limit: lim,
++					items: page,
++					queried_at: now_s
++				};
++				_audit_events_cache = { key: cache_key, ts: now_s, data: out };
++				return out;
++			}
++
++			let all = (ram_cap > 4096 || sp.total_events > 0)
+ 				? auditnas.read_extended_audit_events(proc_events, auditnas.SPOOL_DIR, ram_cap, { since_ts })
+ 				: proc_events;
+ 			let dev_dir = read_lan_device_directory(null);
+@@ -2499,7 +2544,8 @@ const methods = {
+ 				if (_audit_evgrp_cache.key == ev_key && _audit_evgrp_cache.device_groups != null && (now_s - _audit_evgrp_cache.ts) < 15) {
+ 					out.device_groups = _audit_evgrp_cache.device_groups;
+ 				} else {
+-					out.device_groups = qos.build_audit_log_device_groups(res.matched, ip_to_mac, dev_dir, null);
++					let grp_src = length(res.matched) > 4096 ? slice(res.matched, 0, 4096) : res.matched;
++					out.device_groups = qos.build_audit_log_device_groups(grp_src, ip_to_mac, dev_dir, null);
+ 					_audit_evgrp_cache = { key: ev_key, ts: now_s, device_groups: out.device_groups };
+ 				}
+ 				if (trim('' + (req.args.device ?? '')) != '') {
+@@ -2510,6 +2556,7 @@ const methods = {
+ 					out.device_timeline = null;
+ 				}
+ 			}
++			_audit_events_cache = { key: cache_key, ts: now_s, data: out };
+ 			return out;
+ 		}
+ 	},
+diff --git a/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc b/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc
+index be62c2b..d8c6cae 100644
+--- a/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc
++++ b/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc
+@@ -493,6 +493,8 @@ export function list_spool_segments(spool_dir) {
+ 	let ast = stat(active_path);
+ 	let active_bytes = ast ? (ast.size || 0) : 0;
+ 	let active_count = 0;
++	let active_first_seq = 0;
++	let active_last_seq = 0;
+ 	let meta_path = dir + '/active.meta';
+ 	if (ast && active_bytes > 0) {
+ 		let meta_raw = readfile(meta_path, 256);
+@@ -500,6 +502,8 @@ export function list_spool_segments(spool_dir) {
+ 			try {
+ 				let mo = json(meta_raw);
+ 				if (mo && type(mo.count) == 'int') active_count = mo.count;
++				if (mo && mo.first_seq != null) active_first_seq = +mo.first_seq || 0;
++				if (mo && mo.last_seq != null) active_last_seq = +mo.last_seq || 0;
+ 			} catch (e) {}
+ 		}
+ 		if (active_count <= 0) {
+@@ -518,6 +522,8 @@ export function list_spool_segments(spool_dir) {
+ 		active_path,
+ 		active_count,
+ 		active_bytes,
++		active_first_seq,
++		active_last_seq,
+ 		total_events,
+ 		total_bytes
+ 	};

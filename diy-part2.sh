@@ -86,6 +86,8 @@ apply_feed_patch() {
 # 修复 PON 包旧轻量 IPTV 菜单与去 v2 后 admin/onu/iptv 的 key 冲突
 apply_feed_patch luci-app-rtl9617c-pon luci-app-rtl9617c-pon-fix-iptv-menu.patch
 apply_feed_patch luci-app-rtl9617c-qos-v2 luci-app-rtl9617c-qos-v2-drop-v2.patch
+# 修复硬件审计页切页卡顿/无响应：前端轮询清理、audit_events 分页快路径与缓存、spool 元数据
+apply_feed_patch luci-app-rtl9617c-qos-v2 luci-app-rtl9617c-qos-v2-audit-perf.patch
 apply_feed_patch luci-app-rtl9617c-iptv-v2 luci-app-rtl9617c-iptv-v2-drop-v2.patch
 
 echo "=========================================="
