@@ -111,7 +111,7 @@ index 45c0af5..9db2ed2 100644
  		var t0 = new Date();
  		updatedEl.textContent = _('Updated at %s').format(t0.toTimeString().slice(0, 8));
 diff --git a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
-index 5f48db7..86ac17e 100644
+index 5f48db7..9e80533 100644
 --- a/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
 +++ b/htdocs/luci-static/resources/view/rtl9617c-qos-v2/audit.js
 @@ -242,6 +242,7 @@ return view.extend({
@@ -132,17 +132,12 @@ index 5f48db7..86ac17e 100644
  			var reqSeq = ++eventsReqSeq;
  			state.eventsLoading = true;
  			var lim = state.tab === 'visual' ? 12 : state.pageLimit;
-@@ -3021,7 +3025,14 @@ return view.extend({
+@@ -3021,7 +3025,9 @@ return view.extend({
  			renderFilterBar();
  			if (state.tab === 'visual' || state.tab === 'ranking' || state.tab === 'devices')
  				renderTabBody();
 -			if (state.tab === 'visual' && hasActiveFilters() && !state.eventsLoading)
-+			/* Auto-refresh event rows too: visual filtered views, plus the logs /
-+			   detail drill-down while on the first page. Pause refresh stops the
-+			   poll entirely so this stays paused as well. */
-+			var wantEventsAuto = (state.tab === 'visual' && hasActiveFilters()) ||
-+				(state.tab === 'logs' && state.pageOffset === 0);
-+			if (wantEventsAuto && !state.eventsLoading &&
++			if (state.tab === 'visual' && hasActiveFilters() && !state.eventsLoading &&
 +				liveMount.isConnected !== false &&
 +				(Date.now() - (state.eventsLastFetch || 0)) >= 15000)
  				fetchEvents();
