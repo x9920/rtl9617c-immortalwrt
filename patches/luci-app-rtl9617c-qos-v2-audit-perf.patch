@@ -1,16 +1,26 @@
 diff --git a/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js b/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
-index 45c0af5..adb6172 100644
+index 45c0af5..9db2ed2 100644
 --- a/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
 +++ b/htdocs/luci-static/resources/rtl9617c-qos-v2/common.js
-@@ -601,6 +601,26 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+@@ -601,6 +601,36 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
  	var paused = false;
  	var inFlight = false;
  	var prevState = opts.initialData || null;
 +	var onVisChange = null;
 +	var pollFn = null;
++	var everAttached = false;
 +
 +	function isLiveDetached() {
-+		return !!liveMount && liveMount.isConnected === false;
++		if (!liveMount)
++			return false;
++		/* Poll.add() fires tick 0 synchronously while the view node is still
++		   detached; never treat that as page teardown or we would remove our
++		   own callback before the page even mounts. */
++		if (liveMount.isConnected) {
++			everAttached = true;
++			return false;
++		}
++		return everAttached;
 +	}
 +
 +	function teardownLive() {
@@ -29,7 +39,7 @@ index 45c0af5..adb6172 100644
  
  	var initSoc = opts.initialSoc || (opts.initialData && opts.initialData.soc);
  	if (initSoc)
-@@ -631,6 +651,10 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+@@ -631,13 +661,29 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
  	}
  
  	function refresh(force) {
@@ -40,9 +50,18 @@ index 45c0af5..adb6172 100644
  		if (inFlight)
  			return Promise.resolve();
  		if (!force && (paused || (typeof document !== 'undefined' && document.hidden)))
-@@ -638,6 +662,10 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+ 			return Promise.resolve();
  		inFlight = true;
- 		return fetcher().then(function(next) {
+-		return fetcher().then(function(next) {
++		var pending;
++		try {
++			pending = fetcher();
++		} catch (err) {
++			inFlight = false;
++			updatedEl.textContent = _('Read failed: %s').format(err && err.message ? err.message : err);
++			return Promise.resolve();
++		}
++		return Promise.resolve(pending).then(function(next) {
  			inFlight = false;
 +			if (isLiveDetached()) {
 +				teardownLive();
@@ -51,7 +70,7 @@ index 45c0af5..adb6172 100644
  			if (next && next.soc)
  				syncSocHeader(next.soc);
  			var t = new Date();
-@@ -646,6 +674,10 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+@@ -646,6 +692,10 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
  			prevState = next;
  		}).catch(function(err) {
  			inFlight = false;
@@ -62,7 +81,7 @@ index 45c0af5..adb6172 100644
  			updatedEl.textContent = _('Read failed: %s').format(err && err.message ? err.message : err);
  		});
  	}
-@@ -655,9 +687,9 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+@@ -655,9 +705,9 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
  	}
  
  	if (typeof document !== 'undefined' && document.addEventListener) {
@@ -75,7 +94,7 @@ index 45c0af5..adb6172 100644
  				return;
  			}
  			if (!document.hidden && !paused)
-@@ -696,7 +728,14 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
+@@ -696,7 +746,14 @@ function setupLivePage(title, subtitle, liveMount, onData, formNode, opts) {
  
  	var extraBtns = (opts.extraControls || []).map(function(fn) { return fn(manualRefresh); });
  
@@ -125,90 +144,334 @@ index 5f48db7..9e80533 100644
  			if (!state.cfgDirty)
  				renderConfigCard();
 diff --git a/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2 b/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2
-index 0f4f605..3d2677a 100644
+index 0f4f605..dabfa4f 100644
 --- a/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2
 +++ b/root/usr/share/rpcd/ucode/luci.rtl9617c-qos-v2
-@@ -22,6 +22,7 @@ let _audit_plan_cache = { key: '', data: null };
+@@ -21,7 +21,6 @@ let _audit_ring_cache = { top_seq: 0, items: [] };
+ let _audit_plan_cache = { key: '', data: null };
  let _applimit_plan_cache = { key: '', data: null };
  let _audit_agg_cache = { key: '', hp_sig: '', alias_sig: '', top_seq: 0, ts: 0, data: null };
- let _audit_evgrp_cache = { key: '', ts: 0, device_groups: null };
-+let _audit_events_cache = { key: '', ts: 0, data: null };
+-let _audit_evgrp_cache = { key: '', ts: 0, device_groups: null };
  let _nft_slow_cache = { ts: 0, dpi_gate: false, app_sets: {}, app_ip_total: 0, dom_sig: '' };
  let _eee_cache = {};
  let _crypto_static_cache = { ts: 0, algos: [], clk_mhz: null, rtk_passed: 0, rtk_total: 0 };
-@@ -2450,7 +2451,51 @@ const methods = {
+@@ -55,7 +54,6 @@ function invalidate_catalog_cache() {
+ 	_audit_plan_cache = { key: '', data: null };
+ 	_applimit_plan_cache = { key: '', data: null };
+ 	_audit_agg_cache = { key: '', hp_sig: '', alias_sig: '', top_seq: 0, ts: 0, data: null };
+-	_audit_evgrp_cache = { key: '', ts: 0, device_groups: null };
+ 	_nft_slow_cache.ts = 0;
+ }
+ 
+@@ -64,7 +62,6 @@ function invalidate_runtime_caches() {
+ 	_audit_plan_cache = { key: '', data: null };
+ 	_applimit_plan_cache = { key: '', data: null };
+ 	_audit_agg_cache = { key: '', hp_sig: '', alias_sig: '', top_seq: 0, ts: 0, data: null };
+-	_audit_evgrp_cache = { key: '', ts: 0, device_groups: null };
+ 	_eee_cache = {};
+ 	_nic_feat_cache.ts = 0;
+ 	_crypto_static_cache.ts = 0;
+@@ -1273,6 +1270,163 @@ function read_vpn_status() {
+ 	};
+ }
+ 
++const AUDIT_FILTER_PARSE_BUDGET = 16384;
++
++function audit_event_matches(e, f) {
++	if (f.since_ts > 0 && (e.ts || 0) < f.since_ts) return false;
++	if (f.until_ts > 0 && (e.ts || 0) > f.until_ts) return false;
++	if (f.grp > 0 && e.audit_grp != f.grp) return false;
++	if (f.src_f != '' && e.source != f.src_f) return false;
++	if (f.dev != '' || f.q != '') {
++		let emac = lc(e.mac || (f.ip_to_mac && (f.ip_to_mac[e.src] || f.ip_to_mac[lc(e.src || '')] || f.ip_to_mac[e.dst] || f.ip_to_mac[lc(e.dst || '')])) || '');
++		if (f.dev != '') {
++			if (emac != f.dev && lc(e.src || '') != f.dev)
++				return false;
++		}
++		if (f.q != '') {
++			let drec = f.dev_names && ((emac != '' && f.dev_names[emac]) || (e.src != '' && f.dev_names[e.src]));
++			let dname = drec ? (drec.name || '') : '';
++			let hay = lc(`${e.src} ${e.dst} ${emac} ${dname} ${e.host} ${e.app_name} ${e.app_id} ${e.source} ${e.dport}`);
++			if (index(hay, f.q) < 0)
++				return false;
++		}
++	}
++	return true;
++}
++
++/* Cheap raw-line prefilter run before JSON parsing the spool segments. */
++function audit_raw_prefilter(line, f) {
++	if (length(f.dev_tokens) > 0) {
++		let hit = false;
++		for (let t in f.dev_tokens) {
++			if (index(line, t) >= 0) { hit = true; break; }
++		}
++		if (!hit)
++			return false;
++	}
++	if (f.src_f != '' && index(line, '"' + f.src_f + '"') < 0)
++		return false;
++	if (f.q != '') {
++		let ok = index(lc(line), f.q) >= 0;
++		if (!ok) {
++			for (let t in f.q_tokens) {
++				if (index(line, t) >= 0) { ok = true; break; }
++			}
++		}
++		if (!ok)
++			return false;
++	}
++	return true;
++}
++
++/* Unfiltered pagination: pages inside the kernel ring are served directly from
++ * the cached ring; deeper pages stream the spool without materialising it. */
++function scan_unfiltered_audit_page(proc_events, sp, off, lim) {
++	let ring_len = length(proc_events);
++	let last_seg = length(sp.segments) > 0 ? sp.segments[length(sp.segments) - 1] : null;
++	let sp_last_seq = sp.active_last_seq > 0 ? sp.active_last_seq : (last_seg ? last_seg.last_seq : 0);
++	let newer_in_ring = 0;
++	if (sp.total_events > 0 && sp_last_seq > 0) {
++		for (let e in proc_events) {
++			if ((e.seq || 0) > sp_last_seq) newer_in_ring++;
++			else break;
++		}
++	}
++	let total = sp.total_events > 0 ? (sp.total_events + newer_in_ring) : ring_len;
++	let page = [];
++	let end = off + lim;
++	if (off < ring_len) {
++		let hi = ring_len < end ? ring_len : end;
++		for (let i = off; i < hi; i++)
++			push(page, proc_events[i]);
++	}
++	if (end <= ring_len || length(page) >= lim)
++		return { items: page, total, ring_count: total };
++
++	let ring_set = {};
++	for (let e in proc_events)
++		ring_set['' + (e.seq || 0)] = true;
++	let uniq_idx = 0;
++	let act = auditnas.load_spool_active(sp);
++	for (let e in act.items) {
++		if (exists(ring_set, '' + (e.seq || 0))) continue;
++		let gpos = ring_len + uniq_idx++;
++		if (gpos >= off && gpos < end) push(page, e);
++		if (ring_len + uniq_idx >= end)
++			return { items: page, total, ring_count: total };
++	}
++	for (let i = length(sp.segments) - 1; i >= 0; i--) {
++		if (ring_len + uniq_idx >= end) break;
++		let seg = sp.segments[i];
++		auditnas.scan_segment_lines(seg, function(line) {
++			if (ring_len + uniq_idx >= end) return false;
++			let seq = auditnas.parse_spool_line_seq(line);
++			if (seq > 0 && exists(ring_set, '' + seq)) return;
++			let e = auditnas.parse_spool_line(line);
++			if (!e) return;
++			let gpos = ring_len + uniq_idx++;
++			if (gpos >= off && gpos < end) push(page, e);
++		});
++	}
++	return { items: page, total, ring_count: total };
++}
++
++/* Filtered audit scan: stream ring + spool newest-first, prefilter raw lines,
++ * parse only candidates, keep bounded page/sample buffers. No giant caches. */
++function scan_filtered_audit_events(proc_events, sp, f) {
++	let page = [], sample = [];
++	let total = 0, scanned = 0, parsed_seg = 0, truncated = false;
++	let off = f.offset, lim = f.limit;
++	let ring_set = {};
++
++	let consider = (e) => {
++		scanned++;
++		if (!audit_event_matches(e, f)) return;
++		let idx = total++;
++		if (idx >= off && idx < off + lim) push(page, e);
++		if (idx < 4096) push(sample, e);
++	};
++
++	for (let e in proc_events) {
++		if (e && e.seq != null) ring_set['' + e.seq] = true;
++		consider(e);
++	}
++	let act = auditnas.load_spool_active(sp);
++	for (let e in act.items) {
++		if (!e || exists(ring_set, '' + (e.seq || 0))) continue;
++		consider(e);
++	}
++	let has_time_filter = f.since_ts > 0 || f.until_ts > 0;
++	let stopped_old = false;
++	for (let i = length(sp.segments) - 1; i >= 0 && !truncated && !stopped_old; i--) {
++		let seg = sp.segments[i];
++		auditnas.scan_segment_lines(seg, function(line) {
++			if (has_time_filter) {
++				let ts = auditnas.parse_spool_line_ts(line);
++				if (ts > 0) {
++					if (f.until_ts > 0 && ts > f.until_ts)
++						return;
++					if (f.since_ts > 0 && ts < f.since_ts) {
++						/* Segments are chronological newest-first: older segments
++						   are even older, so stop the whole scan. */
++						stopped_old = true;
++						return false;
++					}
++				}
++			}
++			if (!audit_raw_prefilter(line, f)) return;
++			let seq = auditnas.parse_spool_line_seq(line);
++			if (seq > 0 && exists(ring_set, '' + seq)) return;
++			if (parsed_seg >= AUDIT_FILTER_PARSE_BUDGET) { truncated = true; return false; }
++			parsed_seg++;
++			let e = auditnas.parse_spool_line(line);
++			if (!e) return;
++			consider(e);
++		});
++	}
++	return { items: page, sample, total, scanned, truncated };
++}
++
+ const methods = {
+ 	status: {
+ 		args: { scope: '' },
+@@ -2450,61 +2604,93 @@ const methods = {
  			let now_s = time();
  			let since_ts = ts_from > 0 ? ts_from : (win > 0 ? (now_s - win) : 0);
  			let proc_events = read_audit_ring_cached(4096);
 -			let all = (ram_cap > 4096 || auditnas.list_spool_segments(auditnas.SPOOL_DIR).total_events > 0)
+-				? auditnas.read_extended_audit_events(proc_events, auditnas.SPOOL_DIR, ram_cap, { since_ts })
+-				: proc_events;
 +			let sp = auditnas.list_spool_segments(auditnas.SPOOL_DIR);
-+			let last_seg = length(sp.segments) > 0 ? sp.segments[length(sp.segments) - 1] : null;
-+			let filter_key = `${trim('' + (req.args.q ?? ''))}|${trim('' + (req.args.device ?? ''))}|${req.args.grp ?? 0}|${trim('' + (req.args.source ?? ''))}|${win}|${lim}|${off}|${ts_from}|${ts_to}`;
-+			let ring_top = length(proc_events) > 0 ? (proc_events[0].seq || 0) : 0;
-+			let cache_key = `${filter_key}|${ring_top}:${length(proc_events)}|${sp.total_events}:${length(sp.segments)}:${sp.active_bytes}:${last_seg ? last_seg.path + ':' + last_seg.bytes : ''}`;
-+			if (_audit_events_cache.key == cache_key && (now_s - _audit_events_cache.ts) < 5)
-+				return _audit_events_cache.data;
-+
-+			let has_filter = trim('' + (req.args.q ?? '')) != '' || trim('' + (req.args.device ?? '')) != '' ||
-+				((+req.args.grp || 0) > 0) || trim('' + (req.args.source ?? '')) != '' ||
-+				win > 0 || ts_from > 0 || ts_to > 0;
++			let q = lc(trim('' + (req.args.q ?? '')));
++			let dev = lc(trim('' + (req.args.device ?? '')));
++			let grp = (+req.args.grp || 0);
++			let src_f = trim('' + (req.args.source ?? ''));
++			let has_filter = q != '' || dev != '' || grp > 0 || src_f != '' || win > 0 || ts_from > 0 || ts_to > 0;
 +
 +			if (!has_filter) {
-+				/* Fast path: no filters. Only read the requested page from the newest
-+				   events (kernel ring first, then RAM spool) instead of merging the
-+				   entire RAM buffer (which can hold hundreds of thousands of events). */
-+				let ring_len = length(proc_events);
++				let pg = scan_unfiltered_audit_page(proc_events, sp, off, lim);
++				return {
++					ok: true,
++					ring_count: pg.total,
++					total: pg.total,
++					offset: off,
++					limit: lim,
++					items: pg.items,
++					queried_at: now_s
++				};
++			}
++
+ 			let dev_dir = read_lan_device_directory(null);
+ 			let ip_to_mac = dev_dir.ip_to_mac;
+-
+ 			let dev_names = null;
+-			if (trim('' + (req.args.q ?? '')) != '') {
+-				let profs = qos.build_audit_device_profiles(all, [], ip_to_mac, dev_dir);
++			if (q != '') {
+ 				dev_names = {};
+-				for (let d in profs) {
+-					if (d.mac != '') dev_names[d.mac] = { name: d.display_name };
+-					if (d.ip != '') dev_names[d.ip] = { name: d.display_name };
++				for (let k in keys(dev_dir.aliases || {})) {
++					if (dev_dir.aliases[k]) dev_names[k] = { name: dev_dir.aliases[k] };
++				}
++				for (let k in keys(dev_dir.dhcp_names || {})) {
++					if (!exists(dev_names, k) && dev_dir.dhcp_names[k]) dev_names[k] = { name: dev_dir.dhcp_names[k] };
+ 				}
+ 			}
+-
+-			let want_groups = (off == 0);
+-			let res = qos.filter_audit_events(all, {
+-				q: req.args.q,
+-				device: req.args.device,
+-				grp: req.args.grp,
+-				source: req.args.source,
+-				since_ts,
++			let f = {
++				q, dev, grp, src_f, since_ts,
+ 				until_ts: ts_to > 0 ? ts_to : 0,
+-				limit: lim,
+-				offset: off,
+-				ip_to_mac,
+-				dev_names,
+-				include_matched: want_groups
+-			});
+-			for (let it in (res.items || [])) {
+-				if (it.mac == '' && ip_to_mac[it.src])
+-					it.mac = ip_to_mac[it.src];
++				ip_to_mac, dev_names,
++				limit: lim, offset: off,
++				dev_tokens: [], q_tokens: []
++			};
++			if (dev != '') {
++				push(f.dev_tokens, '"' + dev + '"');
++				for (let ip in keys(ip_to_mac)) {
++					if (lc(ip_to_mac[ip] || '') == dev)
++						push(f.dev_tokens, '"' + ip + '"');
++				}
++			}
++			if (q != '') {
++				for (let k in keys(dev_dir.aliases || {})) {
++					if (index(lc('' + dev_dir.aliases[k]), q) >= 0)
++						push(f.q_tokens, '"' + k + '"');
++				}
++				for (let k in keys(dev_dir.dhcp_names || {})) {
++					if (index(lc('' + dev_dir.dhcp_names[k]), q) >= 0)
++						push(f.q_tokens, '"' + k + '"');
++				}
++			}
++
++			let scan = scan_filtered_audit_events(proc_events, sp, f);
++			let ring_total = length(proc_events);
++			if (sp.total_events > 0) {
++				let last_seg = length(sp.segments) > 0 ? sp.segments[length(sp.segments) - 1] : null;
 +				let sp_last_seq = sp.active_last_seq > 0 ? sp.active_last_seq : (last_seg ? last_seg.last_seq : 0);
 +				let newer_in_ring = 0;
-+				if (sp.total_events > 0 && sp_last_seq > 0) {
++				if (sp_last_seq > 0) {
 +					for (let e in proc_events) {
 +						if ((e.seq || 0) > sp_last_seq) newer_in_ring++;
 +						else break;
 +					}
 +				}
-+				let total = sp.total_events > 0 ? (sp.total_events + newer_in_ring) : ring_len;
-+				let need = off + lim;
-+				let all = need > 0
-+					? auditnas.read_extended_audit_events(proc_events, auditnas.SPOOL_DIR, need, {})
-+					: [];
-+				let page = off < length(all) ? slice(all, off, off + lim) : [];
-+				let out = {
-+					ok: true,
-+					ring_count: total,
-+					total: total,
-+					offset: off,
-+					limit: lim,
-+					items: page,
-+					queried_at: now_s
-+				};
-+				_audit_events_cache = { key: cache_key, ts: now_s, data: out };
-+				return out;
-+			}
-+
-+			let all = (ram_cap > 4096 || sp.total_events > 0)
- 				? auditnas.read_extended_audit_events(proc_events, auditnas.SPOOL_DIR, ram_cap, { since_ts })
- 				: proc_events;
- 			let dev_dir = read_lan_device_directory(null);
-@@ -2499,7 +2544,8 @@ const methods = {
- 				if (_audit_evgrp_cache.key == ev_key && _audit_evgrp_cache.device_groups != null && (now_s - _audit_evgrp_cache.ts) < 15) {
- 					out.device_groups = _audit_evgrp_cache.device_groups;
- 				} else {
--					out.device_groups = qos.build_audit_log_device_groups(res.matched, ip_to_mac, dev_dir, null);
-+					let grp_src = length(res.matched) > 4096 ? slice(res.matched, 0, 4096) : res.matched;
-+					out.device_groups = qos.build_audit_log_device_groups(grp_src, ip_to_mac, dev_dir, null);
- 					_audit_evgrp_cache = { key: ev_key, ts: now_s, device_groups: out.device_groups };
- 				}
- 				if (trim('' + (req.args.device ?? '')) != '') {
-@@ -2510,6 +2556,7 @@ const methods = {
- 					out.device_timeline = null;
- 				}
++				ring_total = sp.total_events + newer_in_ring;
  			}
-+			_audit_events_cache = { key: cache_key, ts: now_s, data: out };
- 			return out;
- 		}
- 	},
+ 			let out = {
+ 				ok: true,
+-				ring_count: length(all),
+-				total: res.total,
++				ring_count: ring_total,
++				total: scan.total,
+ 				offset: off,
+ 				limit: lim,
+-				items: res.items,
++				items: scan.items,
+ 				queried_at: now_s
+ 			};
+-			if (want_groups) {
+-				let ev_top = length(res.matched) > 0 ? (res.matched[0].seq || 0) : 0;
+-				let ev_key = `${ev_top}:${res.total}:${req.args.q || ''}|${req.args.device || ''}|${req.args.grp || 0}|${req.args.source || ''}|${win}|${ts_from}|${ts_to}`;
+-				if (_audit_evgrp_cache.key == ev_key && _audit_evgrp_cache.device_groups != null && (now_s - _audit_evgrp_cache.ts) < 15) {
+-					out.device_groups = _audit_evgrp_cache.device_groups;
+-				} else {
+-					out.device_groups = qos.build_audit_log_device_groups(res.matched, ip_to_mac, dev_dir, null);
+-					_audit_evgrp_cache = { key: ev_key, ts: now_s, device_groups: out.device_groups };
+-				}
+-				if (trim('' + (req.args.device ?? '')) != '') {
+-					out.target_groups = qos.build_audit_log_target_groups(res.matched);
+-					out.device_timeline = qos.build_audit_device_timeline(res.matched, now_s);
++			if (scan.truncated)
++				out.truncated = true;
++			if (off == 0) {
++				out.device_groups = qos.build_audit_log_device_groups(scan.sample, ip_to_mac, dev_dir, null);
++				if (dev != '') {
++					out.target_groups = qos.build_audit_log_target_groups(scan.sample);
++					out.device_timeline = qos.build_audit_device_timeline(scan.sample, now_s);
+ 				} else {
+ 					out.target_groups = [];
+ 					out.device_timeline = null;
 diff --git a/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc b/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc
-index be62c2b..d8c6cae 100644
+index be62c2b..9a53e8d 100644
 --- a/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc
 +++ b/root/usr/share/ucode/rtl9617c/qos_v2_nas.uc
 @@ -493,6 +493,8 @@ export function list_spool_segments(spool_dir) {
@@ -229,7 +492,7 @@ index be62c2b..d8c6cae 100644
  			} catch (e) {}
  		}
  		if (active_count <= 0) {
-@@ -518,6 +522,8 @@ export function list_spool_segments(spool_dir) {
+@@ -518,172 +522,109 @@ export function list_spool_segments(spool_dir) {
  		active_path,
  		active_count,
  		active_bytes,
@@ -238,3 +501,254 @@ index be62c2b..d8c6cae 100644
  		total_events,
  		total_bytes
  	};
+ };
+ 
+-let _spool_seg_cache = {};
+-let _spool_seg_order = [];
+-let _spool_active_cache = { sig: '', items: [], max_ts: 0 };
+-let _spool_merged_cache = { key: '', items: [] };
++let _spool_active_view = { key: '', items: [], max_ts: 0 };
+ 
+-function parse_jsonl_newest_first(txt) {
+-	let items = [];
+-	let max_ts = 0;
+-	if (!txt || txt == '')
+-		return { items, max_ts };
++/* Parse one JSONL spool record. */
++export function parse_spool_line(line) {
++	let s = trim('' + (line ?? ''));
++	if (s == '') return null;
++	let obj = null;
++	try { obj = json(s); } catch (e) { return null; }
++	if (!obj || obj.seq == null) return null;
++	return {
++		seq: +obj.seq,
++		ts: +obj.ts || 0,
++		family: +obj.family || 4,
++		proto: +obj.proto || 6,
++		src: obj.src || '',
++		sport: +obj.sport || 0,
++		dst: obj.dst || '',
++		dport: +obj.dport || 0,
++		mac: obj.mac || '',
++		cos: obj.cos != null ? +obj.cos : -1,
++		source: obj.source || '',
++		audit_grp: +obj.audit_grp || 0,
++		app_id: obj.app_id || '',
++		app_name: obj.app_name || '',
++		host: obj.host || '',
++		bytes: +obj.bytes || 0
++	};
++}
++
++/* Cheap seq extraction so records already present in the kernel ring can be
++ * skipped without paying for a full JSON parse. */
++export function parse_spool_line_seq(line) {
++	let s = '' + (line ?? '');
++	let i = index(s, '"seq"');
++	if (i < 0) return 0;
++	let m = match(substr(s, i), /^"seq"\s*:\s*([0-9]+)/);
++	return m ? +m[1] : 0;
++}
++
++export function parse_spool_line_ts(line) {
++	let s = '' + (line ?? '');
++	let i = index(s, '"ts"');
++	if (i < 0) return 0;
++	let m = match(substr(s, i), /^"ts"\s*:\s*([0-9]+)/);
++	return m ? +m[1] : 0;
++}
++
++/* Parse active.jsonl newest-first and cache it (bounded: one chunk max).
++ * Sealed segments are never cached; see scan_segment_lines(). */
++export function load_spool_active(sp) {
++	if (!sp || sp.active_bytes <= 0)
++		return { items: [], max_ts: 0 };
++	let ast = stat(sp.active_path);
++	if (!ast)
++		return { items: [], max_ts: 0 };
++	let key = `${sp.active_path}:${ast.size}:${ast.mtime}`;
++	if (_spool_active_view.key == key)
++		return _spool_active_view;
++	let txt = readfile(sp.active_path) || '';
+ 	let lines = split(txt, '\n');
++	let items = [], max_ts = 0;
+ 	for (let i = length(lines) - 1; i >= 0; i--) {
+-		let ln = trim(lines[i]);
+-		if (ln == '')
+-			continue;
+-		let obj = null;
+-		try { obj = json(ln); } catch (e) {}
+-		if (!obj || obj.seq == null)
+-			continue;
+-		let ts = +obj.ts || 0;
+-		if (ts > max_ts)
+-			max_ts = ts;
+-		push(items, {
+-			seq: +obj.seq,
+-			ts,
+-			family: +obj.family || 4,
+-			proto: +obj.proto || 6,
+-			src: obj.src || '',
+-			sport: +obj.sport || 0,
+-			dst: obj.dst || '',
+-			dport: +obj.dport || 0,
+-			mac: obj.mac || '',
+-			cos: obj.cos != null ? +obj.cos : -1,
+-			source: obj.source || '',
+-			audit_grp: +obj.audit_grp || 0,
+-			app_id: obj.app_id || '',
+-			app_name: obj.app_name || '',
+-			host: obj.host || '',
+-			bytes: +obj.bytes || 0
+-		});
++		let e = parse_spool_line(lines[i]);
++		if (!e) continue;
++		if (e.ts > max_ts) max_ts = e.ts;
++		push(items, e);
+ 	}
+-	return { items, max_ts };
++	let view = { key, items, max_ts };
++	if (length(items) <= 8192)
++		_spool_active_view = view;
++	else
++		_spool_active_view = { key: '', items: [], max_ts: 0 };
++	return view;
+ }
+ 
+-function load_cached_segment(seg) {
+-	let key = `${seg.path}:${seg.bytes}`;
+-	if (exists(_spool_seg_cache, key))
+-		return _spool_seg_cache[key];
++/* Stream one sealed .jsonl.gz segment newest-first, calling cb(line) per
++ * record. The decompressed text is released when the segment finishes so
++ * large spools are never retained in the rpcd/ucode heap. cb returning false
++ * stops early. */
++export function scan_segment_lines(seg, cb) {
++	if (!seg || !seg.path) return;
+ 	let p = popen(['gzip', '-dc', seg.path], 'r');
+-	let txt = '';
+-	if (p) {
+-		txt = p.read('all') || '';
+-		p.close();
+-	}
+-	let parsed = parse_jsonl_newest_first(txt);
+-	_spool_seg_cache[key] = parsed;
+-	push(_spool_seg_order, key);
+-	while (length(_spool_seg_order) > 16) {
+-		let old = shift(_spool_seg_order);
+-		delete _spool_seg_cache[old];
++	if (!p) return;
++	let txt = p.read('all') || '';
++	p.close();
++	let lines = split(txt, '\n');
++	for (let i = length(lines) - 1; i >= 0; i--) {
++		let raw = lines[i];
++		if (trim(raw) == '') continue;
++		if (cb(raw) === false) break;
+ 	}
+-	return parsed;
+ }
+ 
+ export function clear_spool_cache() {
+-	_spool_seg_cache = {};
+-	_spool_seg_order = [];
+-	_spool_active_cache = { sig: '', items: [], max_ts: 0 };
+-	_spool_merged_cache = { key: '', items: [] };
+-};
+-
+-/**
+- * Read newest events from kernel ring + RAM spool (deduplicated by seq, newest-first),
+- * bounded by max_entries so LuCI audit_events & CSV export can browse beyond 4096 entries.
+- * Sealed .jsonl.gz segments, active.jsonl, and the merged view are cached in memory by
+- * (path, size, mtime, proc_top_seq) so repeated queries avoid re-running gzip or re-merging.
+- */
+-export function read_extended_audit_events(proc_events, spool_dir, max_entries, opts) {
+-	let cap = +max_entries || DEFAULT_RING_CAP;
+-	let since_ts = (opts && opts.since_ts != null) ? +opts.since_ts : 0;
+-	let plist = proc_events || [];
+-	let sp = list_spool_segments(spool_dir);
+-	let ast = sp.active_bytes > 0 ? stat(sp.active_path) : null;
+-	let asig = ast ? `${ast.size}:${ast.mtime}` : `${sp.active_bytes}`;
+-	let last_seg = length(sp.segments) > 0 ? sp.segments[length(sp.segments) - 1] : null;
+-	let ptop = length(plist) > 0 && plist[0] ? (plist[0].seq || 0) : 0;
+-	let mkey = `${spool_dir || ''}|${cap}|${since_ts}|${ptop}:${length(plist)}|${sp.total_events}:${length(sp.segments)}:${asig}:${last_seg ? last_seg.path + ':' + last_seg.bytes : ''}`;
+-	if (_spool_merged_cache.key == mkey)
+-		return _spool_merged_cache.items;
+-
+-	let out = [];
+-	let seen = {};
+-	let min_seq = 0;
+-	for (let e in plist) {
+-		if (!e || seen[e.seq]) continue;
+-		seen[e.seq] = true;
+-		push(out, e);
+-		if (min_seq == 0 || e.seq < min_seq) min_seq = e.seq;
+-		if (length(out) >= cap) {
+-			_spool_merged_cache = { key: mkey, items: out };
+-			return out;
+-		}
+-	}
+-	if (sp.total_events <= 0) {
+-		_spool_merged_cache = { key: mkey, items: out };
+-		return out;
+-	}
+-
+-	let append_items = (arr) => {
+-		if (!arr || length(arr) == 0)
+-			return;
+-		let first_seq = arr[0].seq || 0;
+-		/* Fast path: strictly older disjoint segment needs no per-item seen[] check */
+-		if (min_seq > 0 && first_seq > 0 && first_seq < min_seq) {
+-			let rem = cap - length(out);
+-			let n = length(arr) < rem ? length(arr) : rem;
+-			for (let i = 0; i < n; i++) {
+-				let e = arr[i];
+-				push(out, e);
+-			}
+-			let last_e = arr[n - 1];
+-			if (last_e && last_e.seq < min_seq) min_seq = last_e.seq;
+-			return;
+-		}
+-		for (let e in arr) {
+-			if (seen[e.seq]) continue;
+-			seen[e.seq] = true;
+-			push(out, e);
+-			if (min_seq == 0 || e.seq < min_seq) min_seq = e.seq;
+-			if (length(out) >= cap)
+-				return;
+-		}
+-	};
+-
+-	if (sp.active_bytes > 0) {
+-		let afull = `${sp.active_path}:${asig}`;
+-		if (_spool_active_cache.sig != afull) {
+-			let parsed = parse_jsonl_newest_first(readfile(sp.active_path));
+-			_spool_active_cache = { sig: afull, items: parsed.items, max_ts: parsed.max_ts };
+-		}
+-		if (since_ts <= 0 || _spool_active_cache.max_ts == 0 || _spool_active_cache.max_ts >= since_ts)
+-			append_items(_spool_active_cache.items);
+-	}
+-	if (length(out) >= cap) {
+-		_spool_merged_cache = { key: mkey, items: out };
+-		return out;
+-	}
+-
+-	/* Decompress (or read cached) sealed segments newest-first until cap or since_ts is satisfied */
+-	for (let i = length(sp.segments) - 1; i >= 0; i--) {
+-		let seg = sp.segments[i];
+-		let parsed = load_cached_segment(seg);
+-		if (since_ts > 0 && parsed.max_ts > 0 && parsed.max_ts < since_ts)
+-			break;
+-		append_items(parsed.items);
+-		if (length(out) >= cap)
+-			break;
+-	}
+-	_spool_merged_cache = { key: mkey, items: out };
+-	return out;
+-};
++	_spool_active_view = { key: '', items: [], max_ts: 0 };
++}
+ 
+ /**
+  * Read new lines from /proc/rtl9617c_dpi/audit_log newer than last_seq (mirrors syslog read_delta).
