@@ -91,3 +91,35 @@ ImmortalWrt is licensed under [GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-o
     <td><a href="https://sourceforge.net/"><img src="https://sourceforge.net/sflogo.php?type=17&group_id=3663829" alt="SourceForge" width=200></a></td>
   </tr>
 </table>
+
+## MaoFan 主题（可选，独立安装）
+
+本仓库编译的固件**不集成** MaoFan 主题（与上游一致）；主题由独立仓库 [x9920/luci-theme-maofan](https://github.com/x9920/luci-theme-maofan) 单独发布与更新，界面/功能修改无需重编固件。
+
+### 一行安装（路由器 SSH）
+
+国内网络推荐走 gh-proxy 镜像（直连 `raw.githubusercontent.com` 常被重置）：
+
+```sh
+sh -c "$(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/x9920/luci-theme-maofan/main/install.sh || wget -qO- https://gh-proxy.com/https://raw.githubusercontent.com/x9920/luci-theme-maofan/main/install.sh)"
+```
+
+GitHub 可直连时：
+
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/x9920/luci-theme-maofan/main/install.sh || wget -qO- https://raw.githubusercontent.com/x9920/luci-theme-maofan/main/install.sh)"
+```
+
+备用（jsDelivr）：
+
+```sh
+sh -c "$(curl -fsSL https://fastly.jsdelivr.net/gh/x9920/luci-theme-maofan@main/install.sh || wget -qO- https://fastly.jsdelivr.net/gh/x9920/luci-theme-maofan@main/install.sh)"
+```
+
+### 说明
+
+- **安装/升级**：再次执行上面的命令即可；同版本/新版本均支持覆盖安装，并保留 `/etc/config/maofan` 中的设备命名、图标与主题设置。
+- **版本检测**：主题设置内「检查更新」/静默提醒指向本分支 `latest.json`（<https://raw.githubusercontent.com/x9920/luci-theme-maofan/main/latest.json>），不跟随上游 `mao.fan` 更新源。
+- **独立 Release**（ipk 与源码）：<https://github.com/x9920/luci-theme-maofan/releases>
+- **刷机后**：ROM 不集成主题，重新刷写固件后主题包不会保留，重新执行一行安装命令即可；`/etc/config/maofan` 配置随系统配置保留。
+- **卸载**：`opkg remove luci-theme-maofan luci-app-maofan maofan-data`（apk 系统：`apk del luci-theme-maofan luci-app-maofan maofan-data`）。
